@@ -1,31 +1,49 @@
 import { Skeleton } from "@/components/ui/skeleton";
 import { useEffect, useState } from "react";
 import { useDiscoverTV, useTVDetails, useTVSeason } from "@/api/tmdb-fetch";
-import { ChevronDown, HeartCrack } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, HeartCrack, Star, User } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
 import { WatchTVCards } from "./-WatchTVCards";
 
-type WatchTVDashboardType = {
-  tvId: string;
-  season: number;
-  episode: number;
-};
+type WatchTVDashboardType = { tvId: string; season: number; episode: number };
 
-const PROVIDERS = ["VidNest", "VidZen", "VidsrcCC", "VidsrcTO", "Embed (HD)", "VidsrcVIP", "Vidjoy", "Videasy"] as const;
+const PROVIDERS = ["VidNest", "VidZen", "VidFast", "VidsrcCC", "VidsrcTO", "Embed (HD)", "VidsrcVIP", "Vidjoy", "Videasy"] as const;
 type ProviderName = (typeof PROVIDERS)[number];
 
 function getSource(name: ProviderName, tvId: string, season: number, episode: number): string {
   const map: Record<ProviderName, string> = {
-    VidsrcCC: `https://vidsrc.cc/v2/embed/tv/${tvId}/${season}/${episode}?autoPlay=false`,
-    VidsrcTO: `https://vidsrc.to/embed/tv/${tvId}/${season}/${episode}`,
+    VidNest:      `https://vidnest.fun/tv/${tvId}/${season}/${episode}`,
+    VidZen:       `https://vidzen.fun/tv/${tvId}/${season}/${episode}?autoPlay=true`,
+    VidFast:      `https://vidfast.vc/tv/${tvId}/${season}/${episode}?autoPlay=true`,
+    VidsrcCC:     `https://vidsrc.cc/v2/embed/tv/${tvId}/${season}/${episode}?autoPlay=false`,
+    VidsrcTO:     `https://vidsrc.to/embed/tv/${tvId}/${season}/${episode}`,
     "Embed (HD)": `https://embed.su/embed/tv/${tvId}/${season}/${episode}`,
-    VidsrcVIP: `https://vidsrc.vip/embed/tv/${tvId}/${season}/${episode}`,
-    Vidjoy: `https://vidjoy.pro/embed/tv/${tvId}/${season}/${episode}`,
-    Videasy: `https://player.videasy.net/tv/${tvId}/${season}/${episode}?color=c026d3`,
-    VidNest: `https://vidnest.fun/tv/${tvId}/${season}/${episode}`,
-    VidZen: `https://vidzen.fun/tv/${tvId}/${season}/${episode}?autoPlay=true`,
+    VidsrcVIP:    `https://vidsrc.vip/embed/tv/${tvId}/${season}/${episode}`,
+    Vidjoy:       `https://vidjoy.pro/embed/tv/${tvId}/${season}/${episode}`,
+    Videasy:      `https://player.videasy.net/tv/${tvId}/${season}/${episode}?color=c026d3`,
   };
   return map[name];
+}
+
+function getPageItems(current: number, total: number): (number | "...")[] {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i);
+  const items: (number | "...")[] = [0];
+  if (current > 2) items.push("...");
+  for (let i = Math.max(1, current - 1); i <= Math.min(total - 2, current + 1); i++) items.push(i);
+  if (current < total - 3) items.push("...");
+  items.push(total - 1);
+  return items;
+}
+
+function StarRating({ rating }: { rating: number }) {
+  const filled = Math.round((rating / 10) * 5);
+  return (
+    <div className="flex gap-0.5">
+      {Array.from({ length: 5 }, (_, i) => (
+        <Star key={i} className={`size-4 ${i < filled ? "fill-yellow-400 text-yellow-400" : "fill-gray-700 text-gray-700"}`} />
+      ))}
+    </div>
+  );
 }
 
 export default function WatchTVDashboard({ tvId, season, episode }: WatchTVDashboardType) {
@@ -34,6 +52,8 @@ export default function WatchTVDashboard({ tvId, season, episode }: WatchTVDashb
   const [providerName, setProviderName] = useState<ProviderName>("VidNest");
   const [isSeasonOpen, setIsSeasonOpen] = useState(false);
   const [isServerOpen, setIsServerOpen] = useState(false);
+  const [castPage, setCastPage] = useState(0);
+  const CAST_PER_PAGE = 8;
   const navigate = useNavigate();
 
   const { data: showDetail, isLoading, error } = useTVDetails(Number(tvId));
@@ -51,176 +71,219 @@ export default function WatchTVDashboard({ tvId, season, episode }: WatchTVDashb
     setIsError(false);
   }, [tvId, season, episode, providerName]);
 
-  const navigateToEpisode = (s: number, e: number) => {
-    navigate({
-      to: "/watchTV/$tvId",
-      params: { tvId },
-      search: { season: s, episode: e },
-    });
-  };
+  const navigateToEpisode = (s: number, e: number) =>
+    navigate({ to: "/watchTV/$tvId", params: { tvId }, search: { season: s, episode: e } });
 
   const iframeSrc = getSource(providerName, tvId, season, episode);
 
   return (
-    <div className="flex pt-20 pb-20 flex-col lg:flex-row px-5 lg:px-10 gap-10">
-      {/* Main player column */}
-      <div className="flex-1 min-w-0 flex flex-col gap-10 justify-center items-start lg:pr-8">
+    <div className="flex pt-16 md:pt-20 pb-16 md:pb-20 flex-col lg:flex-row px-4 md:px-6 lg:px-10 gap-6 lg:gap-10">
+      {/* Main column */}
+      <div className="flex-1 min-w-0 flex flex-col gap-6 lg:pr-8">
+
+        {/* Player */}
         <div className="w-full">
-          {/* Video player */}
-          <div>
-            {iframeLoading && !isError && (
-              <Skeleton className="aspect-video w-full rounded-2xl" />
-            )}
-            {isError && (
-              <div className="relative">
-                <img
-                  src="https://media2.giphy.com/media/OjGUvpfVI8SBNSEbo7/giphy.gif?cid=6c09b952g731ida0zi79773xfm3e22o3vg13k99n6i0y9dqq&ep=v1_internal_gif_by_id&rid=giphy.gif&ct=g"
-                  className="aspect-video w-full rounded-2xl"
-                  alt="error"
-                />
-                <div className="w-full h-full absolute z-10 bg-black top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 opacity-75 rounded-2xl" />
-                <p className="absolute flex flex-col gap-2 justify-center items-center top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 text-white">
-                  <HeartCrack className="size-7" />
-                  Go on... choose another server :&#40;
-                </p>
-              </div>
-            )}
-            <iframe
-              src={iframeSrc}
-              className={`aspect-video w-full rounded-2xl ${iframeLoading || isError ? "hidden" : ""}`}
-              frameBorder="0"
-              scrolling="no"
-              allowFullScreen
-              onLoad={() => setIframeLoading(false)}
-              onError={() => {
-                setIframeLoading(false);
-                setIsError(true);
-              }}
-            />
-          </div>
-
-          {/* Provider selector */}
-          <div className="flex flex-wrap gap-2 py-4">
-            <div className="relative w-fit">
-              <button
-                onClick={() => setIsServerOpen(!isServerOpen)}
-                className="flex items-center gap-2 bg-gray-800 hover:bg-gray-700 border border-gray-600 px-4 py-2 rounded-lg text-white transition-colors"
-              >
-                <span>{providerName}</span>
-                <ChevronDown
-                  className={`size-4 transition-transform duration-200 ${isServerOpen ? "rotate-180" : ""}`}
-                />
-              </button>
-              {isServerOpen && (
-                <div className="absolute top-full mt-1 left-0 bg-gray-800 border border-gray-600 rounded-lg overflow-hidden z-50 min-w-[180px] max-h-60 overflow-y-auto shadow-2xl">
-                  {PROVIDERS.map((name) => (
-                    <button
-                      key={name}
-                      onClick={() => { setProviderName(name); setIsServerOpen(false); }}
-                      className={`w-full text-left px-4 py-3 hover:bg-gray-700 transition-colors text-white ${providerName === name ? "bg-gray-700" : ""}`}
-                    >
-                      {name}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Season & episode selector */}
-          {showDetail && (
-            <div className="flex flex-col gap-4 pb-5">
-              {/* Season dropdown */}
-              <div className="relative w-fit">
-                <button
-                  onClick={() => setIsSeasonOpen(!isSeasonOpen)}
-                  className="flex items-center gap-2 bg-gray-800 hover:bg-gray-700 border border-gray-600 px-4 py-2 rounded-lg text-white transition-colors"
-                >
-                  <span>{currentSeasonInfo?.name || `Season ${season}`}</span>
-                  <ChevronDown
-                    className={`size-4 transition-transform duration-200 ${isSeasonOpen ? "rotate-180" : ""}`}
-                  />
-                </button>
-                {isSeasonOpen && (
-                  <div className="absolute top-full mt-1 left-0 bg-gray-800 border border-gray-600 rounded-lg overflow-hidden z-50 min-w-[220px] max-h-60 overflow-y-auto shadow-2xl">
-                    {mainSeasons.map((s) => (
-                      <button
-                        key={s.season_number}
-                        onClick={() => {
-                          navigateToEpisode(s.season_number, 1);
-                          setIsSeasonOpen(false);
-                        }}
-                        className={`w-full text-left px-4 py-3 hover:bg-gray-700 transition-colors flex justify-between text-white ${
-                          season === s.season_number ? "bg-gray-700 text-red-400" : ""
-                        }`}
-                      >
-                        <span>{s.name}</span>
-                        <span className="text-gray-400 text-sm">
-                          {s.episode_count} eps
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Episode buttons */}
-              {seasonData && (
-                <div className="flex flex-wrap gap-2">
-                  {seasonData.episodes.map((ep) => (
-                    <button
-                      key={ep.episode_number}
-                      onClick={() => navigateToEpisode(season, ep.episode_number)}
-                      title={ep.name}
-                      className={`w-10 h-10 rounded-lg text-sm font-medium transition-colors ${
-                        episode === ep.episode_number
-                          ? "bg-red-700 text-white"
-                          : "bg-gray-800 text-gray-300 hover:bg-gray-700"
-                      }`}
-                    >
-                      {ep.episode_number}
-                    </button>
-                  ))}
-                </div>
-              )}
+          {iframeLoading && !isError && <Skeleton className="aspect-video w-full rounded-2xl" />}
+          {isError && (
+            <div className="relative aspect-video w-full rounded-2xl overflow-hidden">
+              <img src="https://media2.giphy.com/media/OjGUvpfVI8SBNSEbo7/giphy.gif?cid=6c09b952g731ida0zi79773xfm3e22o3vg13k99n6i0y9dqq&ep=v1_internal_gif_by_id&rid=giphy.gif&ct=g" className="w-full h-full object-cover" alt="error" />
+              <div className="absolute inset-0 bg-gradient-to-t from-black via-black/80 to-black/30" />
+              <div className="absolute inset-0 bg-gradient-to-r from-black/70 to-transparent" />
+              <p className="absolute inset-0 flex flex-col gap-2 justify-center items-center text-white z-10">
+                <HeartCrack className="size-7" />Go on... choose another server :(
+              </p>
             </div>
           )}
+          <iframe src={iframeSrc}
+            className={`aspect-video w-full rounded-2xl ${iframeLoading || isError ? "hidden" : ""}`}
+            frameBorder="0" scrolling="no" allowFullScreen
+            onLoad={() => setIframeLoading(false)}
+            onError={() => { setIframeLoading(false); setIsError(true); }}
+          />
+        </div>
 
-          {/* Show details */}
-          {isLoading && <p className="text-white">Loading...</p>}
-          {error && <p className="text-white">Error fetching data</p>}
-          {showDetail && (
-            <div className="text-white flex flex-col gap-2 pt-2">
-              <h2 className="font-bold text-4xl">{showDetail.name}</h2>
-              <p className="text-gray-300">{showDetail.overview}</p>
-              <p className="text-gray-400">
-                {showDetail.status}
-                {date && !isNaN(date.getFullYear()) ? ` · ${date.getFullYear()}` : ""}
-              </p>
-              <div className="flex gap-1 flex-wrap">
-                <p>Genre: </p>
-                {showDetail.genres.map((g) => (
-                  <span key={g.id} className="bg-gray-700 px-3 rounded-full text-sm py-0.5">
-                    {g.name}
-                  </span>
+        {/* Loading skeleton */}
+        {isLoading && (
+          <div className="flex gap-5">
+            <Skeleton className="w-28 md:w-36 aspect-[2/3] rounded-xl flex-shrink-0" />
+            <div className="flex flex-col gap-3 flex-1">
+              <Skeleton className="h-4 w-48 rounded" />
+              <Skeleton className="h-9 w-2/3 rounded" />
+              <Skeleton className="h-4 w-full rounded" />
+              <Skeleton className="h-4 w-5/6 rounded" />
+            </div>
+          </div>
+        )}
+        {error && <p className="text-red-400 text-sm">Error fetching show details.</p>}
+
+        {showDetail && (
+          <div className="flex flex-col gap-6">
+
+            {/* Controls: server + season */}
+            <div className="flex items-center gap-4 flex-wrap">
+              <div className="flex items-center gap-3">
+                <span className="text-gray-500 text-xs font-medium uppercase tracking-wider">Server</span>
+                <div className="relative">
+                  <button onClick={() => setIsServerOpen(!isServerOpen)}
+                    className="flex items-center gap-2 bg-white/5 hover:bg-white/10 border border-white/10 px-3 py-1.5 rounded-lg text-white text-sm transition-colors"
+                  >
+                    <span>{providerName}</span>
+                    <ChevronDown className={`size-3.5 transition-transform duration-200 ${isServerOpen ? "rotate-180" : ""}`} />
+                  </button>
+                  {isServerOpen && (
+                    <div className="absolute top-full mt-1 left-0 bg-[#111827] border border-white/10 rounded-xl overflow-hidden z-50 min-w-[160px] max-h-60 overflow-y-auto shadow-2xl">
+                      {PROVIDERS.map((name) => (
+                        <button key={name} onClick={() => { setProviderName(name); setIsServerOpen(false); }}
+                          className={`w-full text-left px-4 py-2.5 text-sm transition-colors text-white hover:bg-white/5 ${providerName === name ? "text-green-400 bg-white/5" : ""}`}
+                        >{name}</button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <span className="text-gray-500 text-xs font-medium uppercase tracking-wider">Season</span>
+                <div className="relative">
+                  <button onClick={() => setIsSeasonOpen(!isSeasonOpen)}
+                    className="flex items-center gap-2 bg-white/5 hover:bg-white/10 border border-white/10 px-3 py-1.5 rounded-lg text-white text-sm transition-colors"
+                  >
+                    <span>{currentSeasonInfo?.name || `Season ${season}`}</span>
+                    <ChevronDown className={`size-3.5 transition-transform duration-200 ${isSeasonOpen ? "rotate-180" : ""}`} />
+                  </button>
+                  {isSeasonOpen && (
+                    <div className="absolute top-full mt-1 left-0 bg-[#111827] border border-white/10 rounded-xl overflow-hidden z-50 min-w-[200px] max-h-60 overflow-y-auto shadow-2xl">
+                      {mainSeasons.map((s) => (
+                        <button key={s.season_number} onClick={() => { navigateToEpisode(s.season_number, 1); setIsSeasonOpen(false); }}
+                          className={`w-full text-left px-4 py-2.5 text-sm flex justify-between transition-colors hover:bg-white/5 ${season === s.season_number ? "text-green-400 bg-white/5" : "text-white"}`}
+                        >
+                          <span>{s.name}</span>
+                          <span className="text-gray-500">{s.episode_count} eps</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Episode pills */}
+            {seasonData && (
+              <div className="flex flex-wrap gap-2">
+                {seasonData.episodes.map((ep) => (
+                  <button key={ep.episode_number} onClick={() => navigateToEpisode(season, ep.episode_number)} title={ep.name}
+                    className={`w-10 h-10 rounded-lg text-sm font-medium transition-colors ${episode === ep.episode_number ? "bg-green-600 text-white" : "bg-white/5 border border-white/10 text-gray-300 hover:bg-white/10"}`}
+                  >{ep.episode_number}</button>
                 ))}
               </div>
+            )}
+
+            {/* Title + overview */}
+            <div className="flex flex-col gap-2">
+              <h2 className="text-white font-bold text-2xl md:text-3xl leading-tight">{showDetail.name}</h2>
+              {showDetail.tagline && (
+                <p className="text-gray-500 italic text-sm">{showDetail.tagline}</p>
+              )}
+              <p className="text-gray-400 text-sm leading-relaxed">{showDetail.overview}</p>
             </div>
-          )}
-        </div>
+
+            {/* Info card */}
+            <div className="relative w-full rounded-2xl overflow-hidden">
+              {showDetail.backdrop_path && (
+                <img src={`https://image.tmdb.org/t/p/w1280${showDetail.backdrop_path}`} alt=""
+                  className="absolute inset-0 w-full h-full object-cover" />
+              )}
+              <div className="absolute inset-0 bg-gradient-to-t from-black via-black/80 to-black/30" />
+              <div className="absolute inset-0 bg-gradient-to-r from-black/70 to-transparent" />
+              <div className="relative z-10 flex flex-col gap-3 p-5 md:p-7">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <StarRating rating={showDetail.vote_average} />
+                  <span className="text-green-400 font-semibold text-sm">
+                    {showDetail.vote_average.toFixed(1)}<span className="text-gray-400 font-normal">/10</span>
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+                  {date && !isNaN(date.getFullYear()) && (
+                    <span className="text-gray-400">Year: <span className="text-white font-medium">{date.getFullYear()}</span></span>
+                  )}
+                  <span className="text-gray-400">Seasons: <span className="text-white font-medium">{showDetail.number_of_seasons}</span></span>
+                  <span className="text-gray-400">Status: <span className="text-white font-medium">{showDetail.status}</span></span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {showDetail.genres.map((g) => (
+                    <span key={g.id} className="border border-white/20 text-gray-200 text-xs px-3 py-1 rounded-full">{g.name}</span>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Cast — paginated grid */}
+            {showDetail.credits?.cast && showDetail.credits.cast.length > 0 && (() => {
+              const cast = showDetail.credits!.cast;
+              const totalPages = Math.ceil(cast.length / CAST_PER_PAGE);
+              const visible = cast.slice(castPage * CAST_PER_PAGE, (castPage + 1) * CAST_PER_PAGE);
+              return (
+                <div className="flex flex-col gap-3">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Cast</h3>
+                    {totalPages > 1 && (
+                      <div className="flex items-center gap-1">
+                        <button onClick={() => setCastPage(p => p - 1)} disabled={castPage === 0}
+                          className="p-1 rounded-md text-gray-400 disabled:opacity-30 hover:text-white hover:bg-white/10 transition-colors">
+                          <ChevronLeft className="size-3.5" />
+                        </button>
+                        {getPageItems(castPage, totalPages).map((item, i) =>
+                          item === "..." ? (
+                            <span key={`ellipsis-${i}`} className="w-6 text-center text-gray-600 text-xs">…</span>
+                          ) : (
+                            <button key={item} onClick={() => setCastPage(item as number)}
+                              className={`w-6 h-6 rounded-md text-xs font-medium transition-colors ${item === castPage ? "bg-white text-black" : "text-gray-400 hover:text-white hover:bg-white/10"}`}>
+                              {(item as number) + 1}
+                            </button>
+                          )
+                        )}
+                        <button onClick={() => setCastPage(p => p + 1)} disabled={castPage === totalPages - 1}
+                          className="p-1 rounded-md text-gray-400 disabled:opacity-30 hover:text-white hover:bg-white/10 transition-colors">
+                          <ChevronRight className="size-3.5" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-2">
+                    {visible.map((member) => (
+                      <div key={member.id} className="rounded-xl overflow-hidden bg-white/5 border border-white/10">
+                        {member.profile_path ? (
+                          <img src={`https://image.tmdb.org/t/p/w185${member.profile_path}`} alt={member.name}
+                            className="w-full aspect-[2/3] object-cover object-top" />
+                        ) : (
+                          <div className="w-full aspect-[2/3] bg-white/5 flex items-center justify-center">
+                            <User className="size-8 text-gray-600" />
+                          </div>
+                        )}
+                        <div className="p-2">
+                          <p className="text-white text-xs font-medium leading-tight line-clamp-2">{member.name}</p>
+                          <p className="text-gray-500 text-xs leading-tight line-clamp-1 mt-0.5">{member.character}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
+
+          </div>
+        )}
       </div>
 
-      {/* Sidebar recommendations */}
-      <div className="w-full lg:w-80 lg:shrink-0">
-        {suggestedShows && (
-          <div className="flex flex-col gap-2">
-            <h3 className="text-2xl font-bold text-white">Recommendations</h3>
-            <div className="grid grid-cols-1 gap-3 h-[40rem] overflow-y-scroll no-scrollbar">
-              {suggestedShows.results.map((show) => (
-                <div key={show.id}>
-                  {Number(tvId) !== show.id && <WatchTVCards show={show} />}
-                </div>
-              ))}
+      {/* Recommendations sidebar */}
+      <div className="w-full lg:w-72 lg:shrink-0">
+        {suggestedShows && suggestedShows.results.length > 0 && (
+          <div className="flex flex-col gap-3">
+            <h3 className="text-base font-semibold text-white">Recommendations</h3>
+            <div className="flex flex-col gap-1">
+              {suggestedShows.results
+                .filter((s) => s.id !== Number(tvId))
+                .map((show) => <WatchTVCards key={show.id} show={show} />)}
             </div>
           </div>
         )}

@@ -29,8 +29,16 @@ export interface CastMember {
   character: string;
   profile_path: string | null;
 }
+export interface CrewMember {
+  id: number;
+  name: string;
+  job: string;
+  department: string;
+  profile_path: string | null;
+}
 export interface Credits {
   cast: CastMember[];
+  crew?: CrewMember[];
 }
 
 // Release Dates (for Movie Certifications)
@@ -159,10 +167,17 @@ export interface TVSeasonSummary {
   vote_average: number;
 }
 
+export interface TVCreator {
+  id: number;
+  name: string;
+  profile_path: string | null;
+}
+
 // TV Show full details
 export interface TVDetails {
   adult: boolean;
   backdrop_path: string | null;
+  created_by: TVCreator[];
   first_air_date: string;
   genres: Genre[];
   id: number;
@@ -176,6 +191,7 @@ export interface TVDetails {
   popularity: number;
   poster_path: string | null;
   seasons: TVSeasonSummary[];
+  spoken_languages?: { english_name: string; iso_639_1: string; name: string }[];
   status: string;
   tagline: string;
   vote_average: number;

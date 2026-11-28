@@ -1,22 +1,33 @@
-import { useMovieDetails } from "@/api/tmdb-fetch";
+import { useDiscoverMovies, useMovieDetails } from "@/api/tmdb-fetch";
 import MovieImage from "@/component/-MovieImage";
 import { Link } from "@tanstack/react-router";
-import { Play, Check, ThumbsUp, ThumbsDown } from "lucide-react";
+import {
+  Play, Check, ThumbsUp, ThumbsDown,
+  Star, User, ChevronLeft, ChevronRight,
+} from "lucide-react";
 import { useState, useEffect } from "react";
+import { WatchMovieCards } from "@/component/watch/-WatchMovieCards";
 
-type MovieInfotype = {
-  id: string;
-};
+type MovieInfotype = { id: string };
+
+function getPageItems(current: number, total: number): (number | "...")[] {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i);
+  const items: (number | "...")[] = [0];
+  if (current > 2) items.push("...");
+  for (let i = Math.max(1, current - 1); i <= Math.min(total - 2, current + 1); i++) items.push(i);
+  if (current < total - 3) items.push("...");
+  items.push(total - 1);
+  return items;
+}
 
 export function MovieInfo({ id }: MovieInfotype) {
   const movieId = Number(id);
   const { data: movie, isLoading, error } = useMovieDetails(movieId);
+  const { data: similar } = useDiscoverMovies(movie?.genres?.map((g) => g.id) ?? undefined);
 
   const [activePopover, setActivePopover] = useState<"list" | "like" | "dislike" | null>(null);
-
-  const handleButtonClick = (type: "list" | "like" | "dislike") => {
-    setActivePopover(type);
-  };
+  const [castPage, setCastPage] = useState(0);
+  const CAST_PER_PAGE = 8;
 
   useEffect(() => {
     if (activePopover) {
@@ -35,68 +46,48 @@ export function MovieInfo({ id }: MovieInfotype) {
   if (!movie) return null;
 
   const date = new Date(movie.release_date);
-
-  // Try to find US certification
   const usRelease = movie.release_dates?.results.find((r) => r.iso_3166_1 === "US");
-  const certification =
-    usRelease?.release_dates.find((d) => d.certification)?.certification || "";
-
-  // Get top 3 cast members
+  const certification = usRelease?.release_dates.find((d) => d.certification)?.certification || "";
   const topCast = movie.credits?.cast?.slice(0, 3).map((c) => c.name).join(", ") || "";
+  const director = movie.credits?.crew?.find((c) => c.job === "Director");
+  const cast = movie.credits?.cast ?? [];
+  const totalCastPages = Math.ceil(cast.length / CAST_PER_PAGE);
+  const visibleCast = cast.slice(castPage * CAST_PER_PAGE, (castPage + 1) * CAST_PER_PAGE);
 
   return (
     <div className="bg-[#030712] min-h-screen w-full text-white pb-20">
 
-
-      {/* Hero Section — full width backdrop */}
+      {/* Hero */}
       <div className="relative w-full min-h-[75vh] flex items-end">
-        {/* Backdrop Image */}
         <div className="absolute inset-0 z-0">
           {movie.backdrop_path ? (
-            <MovieImage
-              className="w-full h-full object-cover object-center"
-              imgLink={movie.backdrop_path}
-              alt="Backdrop"
-            />
+            <MovieImage className="w-full h-full object-cover object-center" imgLink={movie.backdrop_path} alt="Backdrop" />
           ) : (
             <div className="w-full h-full bg-[#111827]" />
           )}
         </div>
-
-        {/* Gradient Overlays */}
         <div className="absolute inset-0 z-10 bg-gradient-to-t from-[#030712] via-[#030712]/50 to-black/60 pointer-events-none" />
         <div className="absolute inset-0 z-10 bg-gradient-to-r from-[#030712]/80 via-transparent to-transparent pointer-events-none" />
 
-        {/* Hero Content — sits above gradient */}
-        <div className="relative z-20 w-full max-w-[1440px] mx-auto px-8 lg:px-16 pb-12 pt-28 flex flex-col lg:flex-row lg:items-end lg:justify-between gap-10">
-
-          {/* Left: Poster + Info */}
+        <div className="relative z-20 w-full max-w-[1440px] mx-auto px-4 md:px-8 lg:px-16 pb-12 pt-28 flex flex-col lg:flex-row lg:items-end lg:justify-between gap-10">
           <div className="flex flex-col items-center md:flex-row md:items-end md:justify-start gap-8">
-            {/* Portrait Card */}
             {movie.poster_path && (
               <div className="flex-shrink-0 shadow-2xl rounded-lg overflow-hidden ring-1 ring-white/10">
-                <MovieImage
-                  imgLink={movie.poster_path}
-                  alt="Poster"
-                  className="h-52 lg:h-80 aspect-[2/3] object-cover"
-                />
+                <MovieImage imgLink={movie.poster_path} alt="Poster" className="h-52 lg:h-80 aspect-[2/3] object-cover" />
               </div>
             )}
-
-            {/* Text Info */}
             <div className="flex flex-col gap-4 min-w-0">
               <h1 className="text-4xl lg:text-6xl font-black drop-shadow-2xl tracking-tight leading-none text-center md:text-left">
                 {movie.title}
               </h1>
-
-              {/* Meta Row */}
+              {movie.tagline && (
+                <p className="text-white/50 italic text-sm text-center md:text-left">{movie.tagline}</p>
+              )}
               <div className="flex items-center gap-2 text-sm font-medium text-white/90 flex-wrap">
                 <span className="text-green-400 font-bold">{Math.round(movie.vote_average * 10)}% Match</span>
                 {!isNaN(date.getFullYear()) && <span>{date.getFullYear()}</span>}
                 {certification && (
-                  <span className="border border-white/40 text-white/80 px-1.5 py-0.5 text-xs rounded-sm">
-                    {certification}
-                  </span>
+                  <span className="border border-white/40 text-white/80 px-1.5 py-0.5 text-xs rounded-sm">{certification}</span>
                 )}
                 {movie.runtime > 0 && (
                   <span>{Math.floor(movie.runtime / 60)}h {movie.runtime % 60}m</span>
@@ -104,112 +95,144 @@ export function MovieInfo({ id }: MovieInfotype) {
                 <span className="border border-white/40 text-white/60 px-1 text-[10px] rounded-sm tracking-wider font-bold">HD</span>
                 <span className="border border-white/40 text-white/60 px-1 text-[10px] rounded-sm tracking-wider font-bold">AD</span>
               </div>
-
-              {/* Synopsis */}
-              <p className="text-base text-white/80 leading-relaxed line-clamp-3 max-w-xl">
-                {movie.overview}
-              </p>
-
-              {/* Action Buttons */}
+              <p className="text-base text-white/80 leading-relaxed line-clamp-3 max-w-xl">{movie.overview}</p>
               <div className="flex items-center gap-3 flex-wrap">
-                <Link
-                  to="/watch/$movieId"
-                  params={{ movieId: movie.id.toString() }}
-                  className="bg-white text-black hover:bg-white/80 px-7 py-2.5 rounded-md flex gap-2 items-center transition-colors font-bold text-base"
-                >
+                <Link to="/watch/$movieId" params={{ movieId: movie.id.toString() }}
+                  className="bg-white text-black hover:bg-white/80 px-7 py-2.5 rounded-md flex gap-2 items-center transition-colors font-bold text-base">
                   <Play className="size-5" fill="black" /> Play
                 </Link>
-                <div className="relative">
-                  <button
-                    onClick={() => handleButtonClick("list")}
-                    className="flex items-center justify-center size-10 rounded-full border-2 border-white/40 bg-black/40 hover:bg-black/60 hover:border-white transition-all backdrop-blur-md"
-                    title="Add to List"
-                  >
-                    <Check className="size-4" />
-                  </button>
-                  {activePopover === "list" && (
-                    <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-1.5 bg-[#1f2937] border border-white/20 text-[11px] text-white rounded-md whitespace-nowrap shadow-xl backdrop-blur-md z-30 transition-all">
-                      Coming Soon
-                      <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-[#1f2937]" />
-                    </div>
-                  )}
-                </div>
-                <div className="relative">
-                  <button
-                    onClick={() => handleButtonClick("like")}
-                    className="flex items-center justify-center size-10 rounded-full border-2 border-white/40 bg-black/40 hover:bg-black/60 hover:border-white transition-all backdrop-blur-md"
-                    title="Like"
-                  >
-                    <ThumbsUp className="size-4" />
-                  </button>
-                  {activePopover === "like" && (
-                    <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-1.5 bg-[#1f2937] border border-white/20 text-[11px] text-white rounded-md whitespace-nowrap shadow-xl backdrop-blur-md z-30 transition-all">
-                      Coming Soon
-                      <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-[#1f2937]" />
-                    </div>
-                  )}
-                </div>
-                <div className="relative">
-                  <button
-                    onClick={() => handleButtonClick("dislike")}
-                    className="flex items-center justify-center size-10 rounded-full border-2 border-white/40 bg-black/40 hover:bg-black/60 hover:border-white transition-all backdrop-blur-md"
-                    title="Dislike"
-                  >
-                    <ThumbsDown className="size-4" />
-                  </button>
-                  {activePopover === "dislike" && (
-                    <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-1.5 bg-[#1f2937] border border-white/20 text-[11px] text-white rounded-md whitespace-nowrap shadow-xl backdrop-blur-md z-30 transition-all">
-                      Coming Soon
-                      <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-[#1f2937]" />
-                    </div>
-                  )}
-                </div>
+                {(["list", "like", "dislike"] as const).map((type) => (
+                  <div key={type} className="relative">
+                    <button onClick={() => setActivePopover(type)}
+                      className="flex items-center justify-center size-10 rounded-full border-2 border-white/40 bg-black/40 hover:bg-black/60 hover:border-white transition-all backdrop-blur-md"
+                      title={type === "list" ? "Add to List" : type === "like" ? "Like" : "Dislike"}>
+                      {type === "list" ? <Check className="size-4" /> : type === "like" ? <ThumbsUp className="size-4" /> : <ThumbsDown className="size-4" />}
+                    </button>
+                    {activePopover === type && (
+                      <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-1.5 bg-[#1f2937] border border-white/20 text-[11px] text-white rounded-md whitespace-nowrap shadow-xl backdrop-blur-md z-30">
+                        Coming Soon
+                        <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-[#1f2937]" />
+                      </div>
+                    )}
+                  </div>
+                ))}
               </div>
             </div>
           </div>
 
-          {/* Right: Supplementary Info */}
           <div className="hidden lg:flex flex-col gap-3 w-72 shrink-0 text-sm pb-2">
             {topCast && (
-              <p>
-                <span className="text-white/50">Cast: </span>
-                <span>{topCast}</span>
-                <span className="text-white/50 italic">, more</span>
-              </p>
+              <p><span className="text-white/50">Cast: </span><span>{topCast}</span><span className="text-white/50 italic">, more</span></p>
+            )}
+            {director && (
+              <p><span className="text-white/50">Director: </span><span>{director.name}</span></p>
             )}
             {movie.genres.length > 0 && (
-              <p>
-                <span className="text-white/50">Genres: </span>
-                <span>{movie.genres.map((g) => g.name).join(", ")}</span>
-              </p>
+              <p><span className="text-white/50">Genres: </span><span>{movie.genres.map((g) => g.name).join(", ")}</span></p>
             )}
-            <p>
-              <span className="text-white/50">This movie is: </span>
-              <span>Exciting, Visually Striking</span>
-            </p>
+            {movie.status && (
+              <p><span className="text-white/50">Status: </span><span>{movie.status}</span></p>
+            )}
           </div>
         </div>
       </div>
 
-      {/* Watch Section */}
-      <div className="w-full max-w-[1440px] mx-auto px-8 lg:px-16 py-10">
-        <h3 className="font-bold text-2xl text-white mb-6">Watch</h3>
-        <Link
-          to="/watch/$movieId"
-          params={{ movieId: movie.id.toString() }}
-          className="group relative w-fit block"
-        >
-          <div className="absolute inset-0 rounded-xl flex justify-center items-center bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity z-10">
-            <Play className="text-white size-14 drop-shadow-xl" fill="white" />
-          </div>
-          {movie.backdrop_path && (
-            <MovieImage
-              className="w-full max-w-2xl aspect-video object-cover rounded-xl shadow-2xl ring-1 ring-white/10"
-              imgLink={movie.backdrop_path}
-              alt="Watch preview"
-            />
-          )}
-        </Link>
+      <div className="w-full max-w-[1440px] mx-auto px-4 md:px-8 lg:px-16 flex flex-col gap-12 py-10">
+
+        {/* Cast */}
+        {cast.length > 0 && (
+          <section>
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="font-bold text-2xl text-white">Cast</h3>
+              {totalCastPages > 1 && (
+                <div className="flex items-center gap-1">
+                  <button onClick={() => setCastPage(p => p - 1)} disabled={castPage === 0}
+                    className="p-1 rounded-md text-gray-400 disabled:opacity-30 hover:text-white hover:bg-white/10 transition-colors">
+                    <ChevronLeft className="size-3.5" />
+                  </button>
+                  {getPageItems(castPage, totalCastPages).map((item, i) =>
+                    item === "..." ? (
+                      <span key={`e-${i}`} className="w-6 text-center text-gray-600 text-xs">…</span>
+                    ) : (
+                      <button key={item} onClick={() => setCastPage(item as number)}
+                        className={`w-6 h-6 rounded-md text-xs font-medium transition-colors ${item === castPage ? "bg-white text-black" : "text-gray-400 hover:text-white hover:bg-white/10"}`}>
+                        {(item as number) + 1}
+                      </button>
+                    )
+                  )}
+                  <button onClick={() => setCastPage(p => p + 1)} disabled={castPage === totalCastPages - 1}
+                    className="p-1 rounded-md text-gray-400 disabled:opacity-30 hover:text-white hover:bg-white/10 transition-colors">
+                    <ChevronRight className="size-3.5" />
+                  </button>
+                </div>
+              )}
+            </div>
+            <div className="grid grid-cols-3 sm:grid-cols-6 md:grid-cols-8 gap-2">
+              {visibleCast.map((member) => (
+                <div key={member.id} className="rounded-xl overflow-hidden bg-white/5 border border-white/10">
+                  {member.profile_path ? (
+                    <img src={`https://image.tmdb.org/t/p/w185${member.profile_path}`} alt={member.name}
+                      className="w-full aspect-[2/3] object-cover object-top" />
+                  ) : (
+                    <div className="w-full aspect-[2/3] bg-white/5 flex items-center justify-center">
+                      <User className="size-8 text-gray-600" />
+                    </div>
+                  )}
+                  <div className="p-2">
+                    <p className="text-white text-xs font-medium leading-tight line-clamp-2">{member.name}</p>
+                    <p className="text-gray-500 text-xs leading-tight line-clamp-1 mt-0.5">{member.character}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* More Like This */}
+        {similar && similar.results.filter(m => m.id !== movieId).length > 0 && (
+          <section>
+            <h3 className="font-bold text-2xl text-white mb-4">More Like This</h3>
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
+              {similar.results
+                .filter(m => m.id !== movieId)
+                .slice(0, 12)
+                .map(movie => (
+                  <Link key={movie.id} to="/movieInfo/$movieId" params={{ movieId: movie.id.toString() }}
+                    className="group flex flex-col gap-2">
+                    <div className="relative rounded-xl overflow-hidden bg-white/5 aspect-[2/3]">
+                      {movie.poster_path ? (
+                        <img src={`https://image.tmdb.org/t/p/w342${movie.poster_path}`} alt={movie.title}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center bg-white/5">
+                          <User className="size-8 text-gray-600" />
+                        </div>
+                      )}
+                      <div className="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition-colors" />
+                      <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                        <Play className="size-10 text-white drop-shadow-xl" fill="white" />
+                      </div>
+                    </div>
+                    <div>
+                      <p className="text-white text-sm font-medium leading-snug line-clamp-1 group-hover:text-green-400 transition-colors">{movie.title}</p>
+                      <div className="flex items-center gap-1.5 text-xs text-gray-500 mt-0.5">
+                        {movie.release_date && <span>{movie.release_date.slice(0, 4)}</span>}
+                        {movie.vote_average > 0 && (
+                          <>
+                            <span>•</span>
+                            <span className="flex items-center gap-0.5">
+                              <Star className="size-3 fill-yellow-400 text-yellow-400" />{movie.vote_average.toFixed(1)}
+                            </span>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  </Link>
+                ))}
+            </div>
+          </section>
+        )}
+
       </div>
     </div>
   );
