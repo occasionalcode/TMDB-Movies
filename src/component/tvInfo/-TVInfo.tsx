@@ -6,7 +6,6 @@ import {
   Star, User, ChevronLeft, ChevronRight,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { WatchTVCards } from "@/component/watch/-WatchTVCards";
 
 type TVInfoType = { id: string };
 
