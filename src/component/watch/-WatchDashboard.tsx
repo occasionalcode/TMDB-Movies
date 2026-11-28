@@ -1,210 +1,264 @@
 import { Skeleton } from "@/components/ui/skeleton";
 import { useState } from "react";
-import {
-  useDiscoverMovies,
-  useMovieDetails,
-  useMovieHLS,
-} from "@/api/tmdb-fetch";
-
+import { useDiscoverMovies, useMovieDetails, useMovieHLS } from "@/api/tmdb-fetch";
 import VideoPlayer from "../-VideoPlayer";
-import { ChevronDown, HeartCrack } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, HeartCrack, Star, User } from "lucide-react";
 import { WatchMovieCards } from "./-WatchMovieCards";
 
-type WatchDashboardType = {
-  movieId: string;
-};
+type WatchDashboardType = { movieId: string };
+
+function getPageItems(current: number, total: number): (number | "...")[] {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i);
+  const items: (number | "...")[] = [0];
+  if (current > 2) items.push("...");
+  for (let i = Math.max(1, current - 1); i <= Math.min(total - 2, current + 1); i++) items.push(i);
+  if (current < total - 3) items.push("...");
+  items.push(total - 1);
+  return items;
+}
+
+function StarRating({ rating }: { rating: number }) {
+  const filled = Math.round((rating / 10) * 5);
+  return (
+    <div className="flex gap-0.5">
+      {Array.from({ length: 5 }, (_, i) => (
+        <Star key={i} className={`size-4 ${i < filled ? "fill-yellow-400 text-yellow-400" : "fill-gray-700 text-gray-700"}`} />
+      ))}
+    </div>
+  );
+}
 
 export default function WatchDashboard({ movieId }: WatchDashboardType) {
   const [iframeLoading, setIframeLoading] = useState(true);
   const [HLSPlayer, setHLSPlayer] = useState(false);
-  const {
-    data: HLSData,
-    isLoading: HLSLoading,
-    error: HLSError,
-  } = useMovieHLS(Number(movieId));
   const [isError, setIsError] = useState(false);
+  const [isServerOpen, setIsServerOpen] = useState(false);
+  const [castPage, setCastPage] = useState(0);
+  const CAST_PER_PAGE = 8;
 
-  const {
-    data: moviedetail,
-    isLoading,
-    error,
-  } = useMovieDetails(Number(movieId));
-  const {
-    data: suggestedMovies,
-    isLoading: suggestedLoading,
-    error: suggestedError,
-  } = useDiscoverMovies(
-    moviedetail?.genres?.map((genre) => genre.id) || undefined
+  const { data: HLSData, isLoading: HLSLoading, error: HLSError } = useMovieHLS(Number(movieId));
+  const { data: moviedetail, isLoading, error } = useMovieDetails(Number(movieId));
+  const { data: suggestedMovies } = useDiscoverMovies(
+    moviedetail?.genres?.map((g) => g.id) || undefined
   );
+
   const date = new Date(`${moviedetail?.release_date}`);
 
-  type Provider = {
-    name: string;
-    source: string;
-  };
-
+  type Provider = { name: string; source: string };
   const streams: Provider[] = [
-    {
-      name: "VidNest",
-      source: `https://vidnest.fun/movie/${movieId}`,
-    },
-    {
-      name: "VidZen",
-      source: `https://vidzen.fun/movie/${movieId}?autoPlay=true`,
-    },
-    {
-      name: "VidsrcCC",
-      source: `https://vidsrc.cc/v2/embed/movie/${movieId}?autoPlay=false`,
-    },
-    {
-      name: "VidsrcTO",
-      source: `https://vidsrc.to/embed/movie/${movieId}`,
-    },
-    {
-      name: "Embed (HD)",
-      source: `https://embed.su/embed/movie/${movieId}`,
-    },
-    {
-      name: "VidsrcVIP",
-      source: `https://vidsrc.vip/embed/movie/${movieId}`,
-    },
-    {
-      name: "Vidjoy",
-      source: `https://vidjoy.pro/embed/movie/${movieId}`,
-    },
-    {
-      name: "Videasy",
-      source: `https://player.videasy.net/movie/${movieId}?color=c026d3`,
-    },
+    { name: "VidNest",    source: `https://vidnest.fun/movie/${movieId}` },
+    { name: "VidZen",     source: `https://vidzen.fun/movie/${movieId}?autoPlay=true` },
+    { name: "VidFast",    source: `https://vidfast.vc/movie/${movieId}?autoPlay=true` },
+    { name: "VidsrcCC",   source: `https://vidsrc.cc/v2/embed/movie/${movieId}?autoPlay=false` },
+    { name: "VidsrcTO",   source: `https://vidsrc.to/embed/movie/${movieId}` },
+    { name: "Embed (HD)", source: `https://embed.su/embed/movie/${movieId}` },
+    { name: "VidsrcVIP",  source: `https://vidsrc.vip/embed/movie/${movieId}` },
+    { name: "Vidjoy",     source: `https://vidjoy.pro/embed/movie/${movieId}` },
+    { name: "Videasy",    source: `https://player.videasy.net/movie/${movieId}?color=c026d3` },
   ];
-
   const [media, setMedia] = useState<Provider>(streams[0]);
-  const [isServerOpen, setIsServerOpen] = useState(false);
 
   return (
-    <div className="flex pt-20 pb-20 flex-col lg:flex-row px-5 lg:px-10 gap-10 lg:gap-0 ">
-    <div className="flex-1 min-w-0 flex flex-col gap-10 justify-center items-start lg:pr-8">
-        <div className="w-full flex justify-start items-center">
-          <div className="w-full">
+    <div className="flex pt-16 md:pt-20 pb-16 md:pb-20 flex-col lg:flex-row px-4 md:px-6 lg:px-10 gap-6 lg:gap-10">
+      {/* Main column */}
+      <div className="flex-1 min-w-0 flex flex-col gap-6 lg:pr-8">
+
+        {/* Player */}
+        <div className="w-full">
+          {!HLSPlayer ? (
             <div>
-              {!HLSPlayer ? (
-                <div>
-                  {iframeLoading && !isError && (
-                    <Skeleton className="aspect-video w-full rounded-2xl" />
-                  )}
-                  {isError && <p>Error</p>}
-                  <iframe
-                    src={media.source}
-                    className={`aspect-video w-full  rounded-2xl ${iframeLoading || isError ? "hidden" : ""}`}
-                    frameBorder="0"
-                    scrolling="no"
-                    allowFullScreen
-                    onLoad={() => setIframeLoading(false)}
-                    onError={() => {
-                      setIframeLoading(false);
-                      setIsError(true);
-                    }}
-                  ></iframe>
+              {iframeLoading && !isError && <Skeleton className="aspect-video w-full rounded-2xl" />}
+              <iframe
+                src={media.source}
+                className={`aspect-video w-full rounded-2xl ${iframeLoading || isError ? "hidden" : ""}`}
+                frameBorder="0" scrolling="no" allowFullScreen
+                onLoad={() => setIframeLoading(false)}
+                onError={() => { setIframeLoading(false); setIsError(true); }}
+              />
+              {isError && (
+                <div className="relative aspect-video w-full rounded-2xl overflow-hidden">
+                  <img src="https://media2.giphy.com/media/OjGUvpfVI8SBNSEbo7/giphy.gif?cid=6c09b952g731ida0zi79773xfm3e22o3vg13k99n6i0y9dqq&ep=v1_internal_gif_by_id&rid=giphy.gif&ct=g" className="w-full h-full object-cover" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black via-black/80 to-black/30" />
+              <div className="absolute inset-0 bg-gradient-to-r from-black/70 to-transparent" />
+                  <p className="absolute inset-0 flex flex-col gap-2 justify-center items-center text-white z-10">
+                    <HeartCrack className="size-7" />Go on... choose another server :(
+                  </p>
                 </div>
-              ) : (
-                <>
-                  {HLSLoading && !HLSError && (
-                    <Skeleton className=" aspect-video w-full rounded-2xl" />
-                  )}
-                  {HLSData && HLSData.url && HLSData.url[0] && (
-                    <VideoPlayer
-                      subtitleTracks={HLSData.tracks}
-                      url={`https://lengthy-veronika-occasionalprogrammer-89882d45.koyeb.app/m3u8-proxy.m3u8?url=${encodeURIComponent(HLSData?.url[0].link)}`}
-                    />
-                  )}
-                  {HLSError && (
-                    <div className="relative">
-                      <img
-                        src="https://media2.giphy.com/media/OjGUvpfVI8SBNSEbo7/giphy.gif?cid=6c09b952g731ida0zi79773xfm3e22o3vg13k99n6i0y9dqq&ep=v1_internal_gif_by_id&rid=giphy.gif&ct=g"
-                        className="aspect-video w-full text-white flex items-center justify-center  rounded-2xl"
-                      />
-                      <div className="w-full h-full absolute z-10 bg-black  top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 opacity-75"></div>
-                      <p className="absolute flex flex-col gap-2 justify-center items-center top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 text-white">
-                        <HeartCrack className="size-7" />
-                        Go on... choose another server :&#40;
-                      </p>
-                    </div>
-                  )}
-                </>
               )}
             </div>
-            {isLoading && <p>loading...</p>}
-            {error && <p>Error fetching data</p>}{" "}
-            {moviedetail && (
-              <div className="pt-5">
-                <div className="flex flex-wrap gap-2 pb-5">
-                  <div className="relative w-fit">
-                    <button
-                      onClick={() => setIsServerOpen(!isServerOpen)}
-                      className="flex items-center gap-2 bg-gray-800 hover:bg-gray-700 border border-gray-600 px-4 py-2 rounded-lg text-white transition-colors"
-                    >
-                      <span>{HLSPlayer ? "GAB (NO ADS)" : media.name}</span>
-                      <ChevronDown
-                        className={`size-4 transition-transform duration-200 ${isServerOpen ? "rotate-180" : ""}`}
-                      />
-                    </button>
-                    {isServerOpen && (
-                      <div className="absolute top-full mt-1 left-0 bg-gray-800 border border-gray-600 rounded-lg overflow-hidden z-50 min-w-[180px] max-h-60 overflow-y-auto shadow-2xl">
-                        {streams.map((stream) => (
-                          <button
-                            key={stream.source}
-                            onClick={() => { setMedia(stream); setHLSPlayer(false); setIsServerOpen(false); }}
-                            className={`w-full text-left px-4 py-3 hover:bg-gray-700 transition-colors text-white ${media.name === stream.name && !HLSPlayer ? "bg-gray-700" : ""}`}
-                          >
-                            {stream.name}
-                          </button>
-                        ))}
-                        <button
-                          onClick={() => { setHLSPlayer(true); setIsServerOpen(false); }}
-                          className={`w-full text-left px-4 py-3 hover:bg-gray-700 transition-colors text-white ${HLSPlayer ? "bg-gray-700" : ""}`}
-                        >
-                          GAB (NO ADS)
-                        </button>
-                      </div>
-                    )}
-                  </div>
+          ) : (
+            <>
+              {HLSLoading && !HLSError && <Skeleton className="aspect-video w-full rounded-2xl" />}
+              {HLSData?.url?.[0] && (
+                <VideoPlayer subtitleTracks={HLSData.tracks}
+                  url={`https://lengthy-veronika-occasionalprogrammer-89882d45.koyeb.app/m3u8-proxy.m3u8?url=${encodeURIComponent(HLSData.url[0].link)}`} />
+              )}
+              {HLSError && (
+                <div className="relative aspect-video w-full rounded-2xl overflow-hidden">
+                  <img src="https://media2.giphy.com/media/OjGUvpfVI8SBNSEbo7/giphy.gif?cid=6c09b952g731ida0zi79773xfm3e22o3vg13k99n6i0y9dqq&ep=v1_internal_gif_by_id&rid=giphy.gif&ct=g" className="w-full h-full object-cover" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black via-black/80 to-black/30" />
+              <div className="absolute inset-0 bg-gradient-to-r from-black/70 to-transparent" />
+                  <p className="absolute inset-0 flex flex-col gap-2 justify-center items-center text-white z-10">
+                    <HeartCrack className="size-7" />Go on... choose another server :(
+                  </p>
                 </div>
-                {moviedetail.id === Number(movieId) && (
-                  <div className="text-white flex flex-col gap-2">
-                    <h2 className="font-bold text-4xl">{`${moviedetail.title}`}</h2>
-                    <p>{`${moviedetail.overview}`}</p>
-                    <p> {`${moviedetail.status} - ${date.getFullYear()}`}</p>
-                    <div className="flex gap-1 flex-wrap ">
-                      <p>Genre: </p>
-                      {moviedetail.genres.map((genres) => (
-                        <div className="bg-gray-700 px-3 rounded-4xl">
-                          <p className="">{genres.name}</p>
-                        </div>
-                      ))}
+              )}
+            </>
+          )}
+        </div>
+
+        {/* Loading skeleton */}
+        {isLoading && (
+          <div className="flex gap-5">
+            <Skeleton className="w-28 md:w-36 aspect-[2/3] rounded-xl flex-shrink-0" />
+            <div className="flex flex-col gap-3 flex-1">
+              <Skeleton className="h-4 w-48 rounded" />
+              <Skeleton className="h-9 w-2/3 rounded" />
+              <Skeleton className="h-4 w-full rounded" />
+              <Skeleton className="h-4 w-5/6 rounded" />
+            </div>
+          </div>
+        )}
+        {error && <p className="text-red-400 text-sm">Error fetching movie details.</p>}
+
+        {moviedetail && moviedetail.id === Number(movieId) && (
+          <div className="flex flex-col gap-6">
+
+            {/* Server selector */}
+            <div className="flex items-center gap-3">
+              <span className="text-gray-500 text-xs font-medium uppercase tracking-wider">Server</span>
+              <div className="relative">
+                <button
+                  onClick={() => setIsServerOpen(!isServerOpen)}
+                  className="flex items-center gap-2 bg-white/5 hover:bg-white/10 border border-white/10 px-3 py-1.5 rounded-lg text-white text-sm transition-colors"
+                >
+                  <span>{HLSPlayer ? "GAB (NO ADS)" : media.name}</span>
+                  <ChevronDown className={`size-3.5 transition-transform duration-200 ${isServerOpen ? "rotate-180" : ""}`} />
+                </button>
+                {isServerOpen && (
+                  <div className="absolute top-full mt-1 left-0 bg-[#111827] border border-white/10 rounded-xl overflow-hidden z-50 min-w-[160px] max-h-60 overflow-y-auto shadow-2xl">
+                    {streams.map((stream) => (
+                      <button key={stream.source}
+                        onClick={() => { setMedia(stream); setHLSPlayer(false); setIsServerOpen(false); }}
+                        className={`w-full text-left px-4 py-2.5 text-sm transition-colors text-white hover:bg-white/5 ${media.name === stream.name && !HLSPlayer ? "text-green-400 bg-white/5" : ""}`}
+                      >{stream.name}</button>
+                    ))}
+                    <div className="border-t border-white/10">
+                      <button onClick={() => { setHLSPlayer(true); setIsServerOpen(false); }}
+                        className={`w-full text-left px-4 py-2.5 text-sm transition-colors hover:bg-white/5 ${HLSPlayer ? "text-green-400 bg-white/5" : "text-green-500"}`}
+                      >GAB (NO ADS)</button>
                     </div>
                   </div>
                 )}
               </div>
-            )}
-            )
-          </div>
-        </div>
-      </div>
-      {/* Sidebar recommendations */}
-      <div className="w-full lg:w-80 lg:shrink-0">
-        {suggestedLoading && <p>loading</p>}
-        {suggestedError && <p>error</p>}
-        {suggestedMovies && (
-          <div className="flex flex-col gap-2">
-            <h3 className="text-2xl font-bold text-white">Recommendations</h3>
-            <div className="grid grid-cols-1 gap-3 h-[40rem] overflow-y-scroll no-scrollbar">
-              {suggestedMovies.results.map((movies) => (
-                <div key={movies.id}>
-                  {Number(movieId) !== movies.id && (
-                    <WatchMovieCards movie={movies} />
-                  )}
+            </div>
+
+            {/* Title + overview */}
+            <div className="flex flex-col gap-2">
+              <h2 className="text-white font-bold text-2xl md:text-3xl leading-tight">{moviedetail.title}</h2>
+              {moviedetail.tagline && (
+                <p className="text-gray-500 italic text-sm">{moviedetail.tagline}</p>
+              )}
+              <p className="text-gray-400 text-sm leading-relaxed">{moviedetail.overview}</p>
+            </div>
+
+            {/* Info card */}
+            <div className="relative w-full rounded-2xl overflow-hidden">
+              {moviedetail.backdrop_path && (
+                <img src={`https://image.tmdb.org/t/p/w1280${moviedetail.backdrop_path}`} alt=""
+                  className="absolute inset-0 w-full h-full object-cover" />
+              )}
+              <div className="absolute inset-0 bg-gradient-to-t from-black via-black/80 to-black/30" />
+              <div className="absolute inset-0 bg-gradient-to-r from-black/70 to-transparent" />
+              <div className="relative z-10 flex flex-col gap-3 p-5 md:p-7">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <StarRating rating={moviedetail.vote_average} />
+                  <span className="text-green-400 font-semibold text-sm">
+                    {moviedetail.vote_average.toFixed(1)}<span className="text-gray-400 font-normal">/10</span>
+                  </span>
                 </div>
-              ))}
+                <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+                  <span className="text-gray-400">Year: <span className="text-white font-medium">{date.getFullYear()}</span></span>
+                  {moviedetail.runtime > 0 && (
+                    <span className="text-gray-400">Runtime: <span className="text-white font-medium">{moviedetail.runtime} min</span></span>
+                  )}
+                  <span className="text-gray-400">Status: <span className="text-white font-medium">{moviedetail.status}</span></span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {moviedetail.genres.map((g) => (
+                    <span key={g.id} className="border border-white/20 text-gray-200 text-xs px-3 py-1 rounded-full">{g.name}</span>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Cast — paginated grid */}
+            {moviedetail.credits?.cast && moviedetail.credits.cast.length > 0 && (() => {
+              const cast = moviedetail.credits!.cast;
+              const totalPages = Math.ceil(cast.length / CAST_PER_PAGE);
+              const visible = cast.slice(castPage * CAST_PER_PAGE, (castPage + 1) * CAST_PER_PAGE);
+              return (
+                <div className="flex flex-col gap-3">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Cast</h3>
+                    {totalPages > 1 && (
+                      <div className="flex items-center gap-1">
+                        <button onClick={() => setCastPage(p => p - 1)} disabled={castPage === 0}
+                          className="p-1 rounded-md text-gray-400 disabled:opacity-30 hover:text-white hover:bg-white/10 transition-colors">
+                          <ChevronLeft className="size-3.5" />
+                        </button>
+                        {getPageItems(castPage, totalPages).map((item, i) =>
+                          item === "..." ? (
+                            <span key={`ellipsis-${i}`} className="w-6 text-center text-gray-600 text-xs">…</span>
+                          ) : (
+                            <button key={item} onClick={() => setCastPage(item as number)}
+                              className={`w-6 h-6 rounded-md text-xs font-medium transition-colors ${item === castPage ? "bg-white text-black" : "text-gray-400 hover:text-white hover:bg-white/10"}`}>
+                              {(item as number) + 1}
+                            </button>
+                          )
+                        )}
+                        <button onClick={() => setCastPage(p => p + 1)} disabled={castPage === totalPages - 1}
+                          className="p-1 rounded-md text-gray-400 disabled:opacity-30 hover:text-white hover:bg-white/10 transition-colors">
+                          <ChevronRight className="size-3.5" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-2">
+                    {visible.map((member) => (
+                      <div key={member.id} className="rounded-xl overflow-hidden bg-white/5 border border-white/10">
+                        {member.profile_path ? (
+                          <img src={`https://image.tmdb.org/t/p/w185${member.profile_path}`} alt={member.name}
+                            className="w-full aspect-[2/3] object-cover object-top" />
+                        ) : (
+                          <div className="w-full aspect-[2/3] bg-white/5 flex items-center justify-center">
+                            <User className="size-8 text-gray-600" />
+                          </div>
+                        )}
+                        <div className="p-2">
+                          <p className="text-white text-xs font-medium leading-tight line-clamp-2">{member.name}</p>
+                          <p className="text-gray-500 text-xs leading-tight line-clamp-1 mt-0.5">{member.character}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
+
+          </div>
+        )}
+      </div>
+
+      {/* Recommendations sidebar */}
+      <div className="w-full lg:w-72 lg:shrink-0">
+        {suggestedMovies && suggestedMovies.results.length > 0 && (
+          <div className="flex flex-col gap-3">
+            <h3 className="text-base font-semibold text-white">Recommendations</h3>
+            <div className="flex flex-col gap-1">
+              {suggestedMovies.results
+                .filter((m) => m.id !== Number(movieId))
+                .map((movie) => <WatchMovieCards key={movie.id} movie={movie} />)}
             </div>
           </div>
         )}

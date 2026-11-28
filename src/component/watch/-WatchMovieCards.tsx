@@ -1,6 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { EyeOff, HeartCrack } from "lucide-react";
-
+import { EyeOff, HeartCrack, Star } from "lucide-react";
 import { Result } from "@/types/tmdb-types";
 import MovieImage from "../-MovieImage";
 
@@ -9,44 +8,51 @@ type MovieCardsTypes = {
 };
 
 export function WatchMovieCards({ movie }: MovieCardsTypes) {
-  const date = new Date(`${movie?.release_date}`);
+  const year = movie.release_date ? new Date(movie.release_date).getFullYear() : null;
+
   return (
     <Link
       to="/movieInfo/$movieId"
       params={{ movieId: movie.id.toString() }}
-      className="relative flex flex-row items-start gap-4 bg-gray-900 pr-2  rounded-2xl"
-      key={movie.id}
+      className="flex gap-3 p-2 rounded-xl hover:bg-white/5 transition-colors group"
     >
-      <div
-        className={`bg-gradient-to-t from-black to-transparent aspect-[2/3] w-24 h-36 rounded-md absolute z-0 ${movie.adult ? "backdrop-blur-3xl" : "hidden"}`}
-      >
-        <div className="flex justify-center items-center w-full h-full">
-          <EyeOff className="text-white" />
-        </div>
-      </div>
-      <div className="w-24 h-36 flex-shrink-0">
-        {movie.poster_path ? (
+      {/* Poster */}
+      <div className="relative w-24 h-36 flex-shrink-0 rounded-lg overflow-hidden bg-gray-800">
+        {movie.adult && (
+          <div className="absolute inset-0 backdrop-blur-xl bg-black/50 z-10 flex items-center justify-center">
+            <EyeOff className="text-white size-4" />
+          </div>
+        )}
+        {movie.poster_path || movie.backdrop_path ? (
           <MovieImage
-            className="object-cover w-full h-full rounded-md"
-            imgLink={`${movie.poster_path}`}
-            alt="poster"
-          />
-        ) : movie.backdrop_path ? (
-          <MovieImage
-            className="object-cover w-full h-full rounded-md"
-            imgLink={`${movie.backdrop_path}`}
-            alt="poster"
+            className="object-cover w-full h-full"
+            imgLink={`${movie.poster_path || movie.backdrop_path}`}
+            alt={movie.title}
           />
         ) : (
-          <div className="object-cover w-full h-full rounded-md bg-gradient-to-tr from-red-600 to-purple-500 flex flex-col gap-2 justify-center items-center">
-            <HeartCrack className="text-white" />
-            <p className="text-white">No image</p>
+          <div className="w-full h-full bg-gradient-to-tr from-red-600 to-purple-500 flex items-center justify-center">
+            <HeartCrack className="text-white size-4" />
           </div>
         )}
       </div>
-      <div className="py-2">
-        <p className="text-white font-medium">{movie.title}</p>
-        <p className="text-white ">{date.getFullYear()}</p>
+
+      {/* Info */}
+      <div className="flex flex-col justify-center gap-1 min-w-0">
+        <p className="text-white text-sm font-medium leading-snug line-clamp-2 group-hover:text-green-400 transition-colors">
+          {movie.title}
+        </p>
+        <div className="flex items-center gap-2 text-xs text-gray-500">
+          {year && <span>{year}</span>}
+          {movie.vote_average > 0 && (
+            <>
+              {year && <span>•</span>}
+              <span className="flex items-center gap-0.5">
+                <Star className="size-3 fill-yellow-400 text-yellow-400" />
+                {movie.vote_average.toFixed(1)}
+              </span>
+            </>
+          )}
+        </div>
       </div>
     </Link>
   );
