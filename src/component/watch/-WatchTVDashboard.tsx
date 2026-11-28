@@ -11,7 +11,7 @@ type WatchTVDashboardType = {
   episode: number;
 };
 
-const PROVIDERS = ["VidsrcCC", "VidsrcTO", "Embed (HD)", "VidsrcVIP", "Vidjoy", "Videasy"] as const;
+const PROVIDERS = ["VidNest", "VidZen", "VidsrcCC", "VidsrcTO", "Embed (HD)", "VidsrcVIP", "Vidjoy", "Videasy"] as const;
 type ProviderName = (typeof PROVIDERS)[number];
 
 function getSource(name: ProviderName, tvId: string, season: number, episode: number): string {
@@ -22,6 +22,8 @@ function getSource(name: ProviderName, tvId: string, season: number, episode: nu
     VidsrcVIP: `https://vidsrc.vip/embed/tv/${tvId}/${season}/${episode}`,
     Vidjoy: `https://vidjoy.pro/embed/tv/${tvId}/${season}/${episode}`,
     Videasy: `https://player.videasy.net/tv/${tvId}/${season}/${episode}?color=c026d3`,
+    VidNest: `https://vidnest.fun/tv/${tvId}/${season}/${episode}`,
+    VidZen: `https://vidzen.fun/tv/${tvId}/${season}/${episode}?autoPlay=true`,
   };
   return map[name];
 }
@@ -29,8 +31,9 @@ function getSource(name: ProviderName, tvId: string, season: number, episode: nu
 export default function WatchTVDashboard({ tvId, season, episode }: WatchTVDashboardType) {
   const [iframeLoading, setIframeLoading] = useState(true);
   const [isError, setIsError] = useState(false);
-  const [providerName, setProviderName] = useState<ProviderName>("VidsrcCC");
+  const [providerName, setProviderName] = useState<ProviderName>("VidNest");
   const [isSeasonOpen, setIsSeasonOpen] = useState(false);
+  const [isServerOpen, setIsServerOpen] = useState(false);
   const navigate = useNavigate();
 
   const { data: showDetail, isLoading, error } = useTVDetails(Number(tvId));
@@ -98,19 +101,30 @@ export default function WatchTVDashboard({ tvId, season, episode }: WatchTVDashb
 
           {/* Provider selector */}
           <div className="flex flex-wrap gap-2 py-4">
-            {PROVIDERS.map((name) => (
+            <div className="relative w-fit">
               <button
-                key={name}
-                onClick={() => setProviderName(name)}
-                className={`outline px-3 py-1 rounded-2xl transition-colors ${
-                  providerName === name
-                    ? "bg-white text-black hover:bg-gray-300"
-                    : "bg-transparent text-white hover:bg-gray-900"
-                }`}
+                onClick={() => setIsServerOpen(!isServerOpen)}
+                className="flex items-center gap-2 bg-gray-800 hover:bg-gray-700 border border-gray-600 px-4 py-2 rounded-lg text-white transition-colors"
               >
-                {name}
+                <span>{providerName}</span>
+                <ChevronDown
+                  className={`size-4 transition-transform duration-200 ${isServerOpen ? "rotate-180" : ""}`}
+                />
               </button>
-            ))}
+              {isServerOpen && (
+                <div className="absolute top-full mt-1 left-0 bg-gray-800 border border-gray-600 rounded-lg overflow-hidden z-50 min-w-[180px] max-h-60 overflow-y-auto shadow-2xl">
+                  {PROVIDERS.map((name) => (
+                    <button
+                      key={name}
+                      onClick={() => { setProviderName(name); setIsServerOpen(false); }}
+                      className={`w-full text-left px-4 py-3 hover:bg-gray-700 transition-colors text-white ${providerName === name ? "bg-gray-700" : ""}`}
+                    >
+                      {name}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
 
           {/* Season & episode selector */}
