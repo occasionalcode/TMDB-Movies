@@ -7,7 +7,7 @@ import {
 } from "@/api/tmdb-fetch";
 
 import VideoPlayer from "../-VideoPlayer";
-import { HeartCrack } from "lucide-react";
+import { ChevronDown, HeartCrack } from "lucide-react";
 import { WatchMovieCards } from "./-WatchMovieCards";
 
 type WatchDashboardType = {
@@ -16,7 +16,7 @@ type WatchDashboardType = {
 
 export default function WatchDashboard({ movieId }: WatchDashboardType) {
   const [iframeLoading, setIframeLoading] = useState(true);
-  const [HLSPlayer, setHLSPlayer] = useState(true);
+  const [HLSPlayer, setHLSPlayer] = useState(false);
   const {
     data: HLSData,
     isLoading: HLSLoading,
@@ -45,6 +45,14 @@ export default function WatchDashboard({ movieId }: WatchDashboardType) {
 
   const streams: Provider[] = [
     {
+      name: "VidNest",
+      source: `https://vidnest.fun/movie/${movieId}`,
+    },
+    {
+      name: "VidZen",
+      source: `https://vidzen.fun/movie/${movieId}?autoPlay=true`,
+    },
+    {
       name: "VidsrcCC",
       source: `https://vidsrc.cc/v2/embed/movie/${movieId}?autoPlay=false`,
     },
@@ -71,6 +79,7 @@ export default function WatchDashboard({ movieId }: WatchDashboardType) {
   ];
 
   const [media, setMedia] = useState<Provider>(streams[0]);
+  const [isServerOpen, setIsServerOpen] = useState(false);
 
   return (
     <div className="flex pt-20 pb-20 flex-col lg:flex-row px-5 lg:px-10 gap-10 lg:gap-0 ">
@@ -129,24 +138,36 @@ export default function WatchDashboard({ movieId }: WatchDashboardType) {
             {moviedetail && (
               <div className="pt-5">
                 <div className="flex flex-wrap gap-2 pb-5">
-                  <button
-                    onClick={() => setHLSPlayer(true)}
-                    className={`outline  px-3 py-1 rounded-2xl  ${HLSPlayer ? `bg-white text-black hover:bg-gray-300` : `bg-transparent text-white hover:bg-gray-900`}`}
-                  >
-                    GAB (NO ADS)
-                  </button>
-                  {streams.map((stream) => (
+                  <div className="relative w-fit">
                     <button
-                      onClick={() => {
-                        setMedia(stream);
-                        setHLSPlayer(false);
-                      }}
-                      className={`outline  px-3 py-1 rounded-2xl  ${media.name === stream.name && !HLSPlayer ? `bg-white text-black hover:bg-gray-300` : `bg-transparent text-white hover:bg-gray-900`}`}
-                      key={stream.source}
+                      onClick={() => setIsServerOpen(!isServerOpen)}
+                      className="flex items-center gap-2 bg-gray-800 hover:bg-gray-700 border border-gray-600 px-4 py-2 rounded-lg text-white transition-colors"
                     >
-                      {stream.name}
+                      <span>{HLSPlayer ? "GAB (NO ADS)" : media.name}</span>
+                      <ChevronDown
+                        className={`size-4 transition-transform duration-200 ${isServerOpen ? "rotate-180" : ""}`}
+                      />
                     </button>
-                  ))}
+                    {isServerOpen && (
+                      <div className="absolute top-full mt-1 left-0 bg-gray-800 border border-gray-600 rounded-lg overflow-hidden z-50 min-w-[180px] max-h-60 overflow-y-auto shadow-2xl">
+                        {streams.map((stream) => (
+                          <button
+                            key={stream.source}
+                            onClick={() => { setMedia(stream); setHLSPlayer(false); setIsServerOpen(false); }}
+                            className={`w-full text-left px-4 py-3 hover:bg-gray-700 transition-colors text-white ${media.name === stream.name && !HLSPlayer ? "bg-gray-700" : ""}`}
+                          >
+                            {stream.name}
+                          </button>
+                        ))}
+                        <button
+                          onClick={() => { setHLSPlayer(true); setIsServerOpen(false); }}
+                          className={`w-full text-left px-4 py-3 hover:bg-gray-700 transition-colors text-white ${HLSPlayer ? "bg-gray-700" : ""}`}
+                        >
+                          GAB (NO ADS)
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </div>
                 {moviedetail.id === Number(movieId) && (
                   <div className="text-white flex flex-col gap-2">
