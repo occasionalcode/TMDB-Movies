@@ -1,5 +1,6 @@
 import { SearchMulti } from "@/component/searchMulti";
 import { createFileRoute } from "@tanstack/react-router";
+import { useEffect } from "react";
 import { z } from "zod";
 
 const searchSchema = z.object({
@@ -13,6 +14,7 @@ export const Route = createFileRoute("/search/")({
 });
 
 function RouteComponent() {
+  useEffect(() => { document.title = "NEFELIX | Search"; }, []);
   return (
     <div className="min-h-dvh pt-24">
       <SearchMulti />

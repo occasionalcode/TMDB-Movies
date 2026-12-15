@@ -7,20 +7,20 @@ import { WatchTVCards } from "./-WatchTVCards";
 
 type WatchTVDashboardType = { tvId: string; season: number; episode: number; server?: string };
 
-const PROVIDERS = ["VidNest", "VidZen", "VidFast", "VidsrcCC", "VidsrcTO", "Embed (HD)", "VidsrcVIP", "Vidjoy", "Videasy"] as const;
+const PROVIDERS = ["Stellar", "Nebula", "Orion", "Eclipse", "Apex", "Nexus", "Zenith", "Pulse", "Prism"] as const;
 type ProviderName = (typeof PROVIDERS)[number];
 
 function getSource(name: ProviderName, tvId: string, season: number, episode: number): string {
   const map: Record<ProviderName, string> = {
-    VidNest:      `https://vidnest.fun/tv/${tvId}/${season}/${episode}`,
-    VidZen:       `https://vidzen.fun/tv/${tvId}/${season}/${episode}?autoPlay=true`,
-    VidFast:      `https://vidfast.vc/tv/${tvId}/${season}/${episode}?autoPlay=true`,
-    VidsrcCC:     `https://vidsrc.cc/v2/embed/tv/${tvId}/${season}/${episode}?autoPlay=false`,
-    VidsrcTO:     `https://vidsrc.to/embed/tv/${tvId}/${season}/${episode}`,
-    "Embed (HD)": `https://embed.su/embed/tv/${tvId}/${season}/${episode}`,
-    VidsrcVIP:    `https://vidsrc.vip/embed/tv/${tvId}/${season}/${episode}`,
-    Vidjoy:       `https://vidjoy.pro/embed/tv/${tvId}/${season}/${episode}`,
-    Videasy:      `https://player.videasy.net/tv/${tvId}/${season}/${episode}?color=c026d3`,
+    Stellar: `https://vidnest.fun/tv/${tvId}/${season}/${episode}`,
+    Nebula:  `https://vidzen.fun/tv/${tvId}/${season}/${episode}?autoPlay=true`,
+    Orion:   `https://vidfast.vc/tv/${tvId}/${season}/${episode}?autoPlay=true`,
+    Eclipse: `https://vidsrc.cc/v2/embed/tv/${tvId}/${season}/${episode}?autoPlay=false`,
+    Apex:    `https://vidsrc.to/embed/tv/${tvId}/${season}/${episode}`,
+    Nexus:   `https://embed.su/embed/tv/${tvId}/${season}/${episode}`,
+    Zenith:  `https://vidsrc.vip/embed/tv/${tvId}/${season}/${episode}`,
+    Pulse:   `https://vidjoy.pro/embed/tv/${tvId}/${season}/${episode}`,
+    Prism:   `https://player.videasy.net/tv/${tvId}/${season}/${episode}?color=c026d3`,
   };
   return map[name];
 }
@@ -50,7 +50,7 @@ export default function WatchTVDashboard({ tvId, season, episode, server }: Watc
   const [iframeLoading, setIframeLoading] = useState(true);
   const [isError, setIsError] = useState(false);
   const [providerName, setProviderName] = useState<ProviderName>(
-    () => (PROVIDERS as readonly string[]).includes(server ?? "") ? server as ProviderName : "VidNest"
+    () => (PROVIDERS as readonly string[]).includes(server ?? "") ? server as ProviderName : "Stellar"
   );
   const [isSeasonOpen, setIsSeasonOpen] = useState(false);
   const [isServerOpen, setIsServerOpen] = useState(false);
@@ -65,6 +65,11 @@ export default function WatchTVDashboard({ tvId, season, episode, server }: Watc
   const { data: showDetail, isLoading, error } = useTVDetails(Number(tvId));
   const { data: seasonData } = useTVSeason(Number(tvId), season);
   const { data: suggestedShows } = useDiscoverTV(showDetail?.genres?.map((g) => g.id) ?? undefined);
+
+  useEffect(() => {
+    if (showDetail) document.title = `NEFELIX | ${showDetail.name}`;
+    return () => { document.title = "NEFELIX"; };
+  }, [showDetail]);
 
   const date = showDetail ? new Date(showDetail.first_air_date) : null;
   const mainSeasons = showDetail?.seasons.filter((s) => s.season_number > 0) ?? [];

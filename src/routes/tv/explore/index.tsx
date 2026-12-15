@@ -1,6 +1,7 @@
 import { useDiscoverTV } from "@/api/tmdb-fetch";
 import { DiscoverTV } from "@/component/tv";
 import { createFileRoute } from "@tanstack/react-router";
+import { useEffect } from "react";
 import { z } from "zod";
 
 const tvExploreSearchSchema = z.object({
@@ -16,6 +17,7 @@ export const Route = createFileRoute("/tv/explore/")({
 function RouteComponent() {
   const { page, genres } = Route.useSearch();
   const { data, isLoading, error } = useDiscoverTV(genres, page);
+  useEffect(() => { document.title = "NEFELIX | Explore TV Shows"; }, []);
 
   if (isLoading) {
     return <div className="min-h-dvh w-dvw bg-mainBg" />;

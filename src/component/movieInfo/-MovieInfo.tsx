@@ -29,6 +29,11 @@ export function MovieInfo({ id }: MovieInfotype) {
   const CAST_PER_PAGE = 8;
 
   useEffect(() => {
+    if (movie) document.title = `NEFELIX | ${movie.title}`;
+    return () => { document.title = "NEFELIX"; };
+  }, [movie]);
+
+  useEffect(() => {
     if (activePopover) {
       const timer = setTimeout(() => setActivePopover(null), 2000);
       return () => clearTimeout(timer);

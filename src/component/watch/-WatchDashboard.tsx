@@ -1,5 +1,5 @@
 import { Skeleton } from "@/components/ui/skeleton";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useDiscoverMovies, useMovieDetails, useMovieHLS } from "@/api/tmdb-fetch";
 import { Link, useNavigate } from "@tanstack/react-router";
 import VideoPlayer from "../-VideoPlayer";
@@ -44,19 +44,24 @@ export default function WatchDashboard({ movieId, server }: WatchDashboardType) 
     moviedetail?.genres?.map((g) => g.id) || undefined
   );
 
+  useEffect(() => {
+    if (moviedetail) document.title = `NEFELIX | ${moviedetail.title}`;
+    return () => { document.title = "NEFELIX"; };
+  }, [moviedetail]);
+
   const date = new Date(`${moviedetail?.release_date}`);
 
   type Provider = { name: string; source: string };
   const streams: Provider[] = [
-    { name: "VidNest",    source: `https://vidnest.fun/movie/${movieId}` },
-    { name: "VidZen",     source: `https://vidzen.fun/movie/${movieId}?autoPlay=true` },
-    { name: "VidFast",    source: `https://vidfast.vc/movie/${movieId}?autoPlay=true` },
-    { name: "VidsrcCC",   source: `https://vidsrc.cc/v2/embed/movie/${movieId}?autoPlay=false` },
-    { name: "VidsrcTO",   source: `https://vidsrc.to/embed/movie/${movieId}` },
-    { name: "Embed (HD)", source: `https://embed.su/embed/movie/${movieId}` },
-    { name: "VidsrcVIP",  source: `https://vidsrc.vip/embed/movie/${movieId}` },
-    { name: "Vidjoy",     source: `https://vidjoy.pro/embed/movie/${movieId}` },
-    { name: "Videasy",    source: `https://player.videasy.net/movie/${movieId}?color=c026d3` },
+    { name: "Stellar", source: `https://vidnest.fun/movie/${movieId}` },
+    { name: "Nebula",  source: `https://vidzen.fun/movie/${movieId}?autoPlay=true` },
+    { name: "Orion",   source: `https://vidfast.vc/movie/${movieId}?autoPlay=true` },
+    { name: "Eclipse", source: `https://vidsrc.cc/v2/embed/movie/${movieId}?autoPlay=false` },
+    { name: "Apex",    source: `https://vidsrc.to/embed/movie/${movieId}` },
+    { name: "Nexus",   source: `https://embed.su/embed/movie/${movieId}` },
+    { name: "Zenith",  source: `https://vidsrc.vip/embed/movie/${movieId}` },
+    { name: "Pulse",   source: `https://vidjoy.pro/embed/movie/${movieId}` },
+    { name: "Prism",   source: `https://player.videasy.net/movie/${movieId}?color=c026d3` },
   ];
   const [media, setMedia] = useState<Provider>(
     () => streams.find((s) => s.name === server) ?? streams[0]
