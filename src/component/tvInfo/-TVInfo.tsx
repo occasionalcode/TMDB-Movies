@@ -35,6 +35,11 @@ export function TVInfo({ id }: TVInfoType) {
   }, [activePopover]);
 
   const { data: show, isLoading, error } = useTVDetails(tvId);
+
+  useEffect(() => {
+    if (show) document.title = `NEFELIX | ${show.name}`;
+    return () => { document.title = "NEFELIX"; };
+  }, [show]);
   const { data: seasonData, isLoading: seasonLoading } = useTVSeason(tvId, selectedSeason);
   const { data: similar } = useDiscoverTV(show?.genres?.map((g) => g.id) ?? undefined);
 
