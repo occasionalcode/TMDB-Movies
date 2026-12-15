@@ -1,11 +1,11 @@
 import { Skeleton } from "@/components/ui/skeleton";
 import { useEffect, useState } from "react";
 import { useDiscoverTV, useTVDetails, useTVSeason } from "@/api/tmdb-fetch";
-import { ChevronDown, ChevronLeft, ChevronRight, HeartCrack, Star, User } from "lucide-react";
-import { useNavigate } from "@tanstack/react-router";
+import { ChevronDown, ChevronLeft, ChevronRight, HeartCrack, LayoutGrid, Play, Star, User } from "lucide-react";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { WatchTVCards } from "./-WatchTVCards";
 
-type WatchTVDashboardType = { tvId: string; season: number; episode: number };
+type WatchTVDashboardType = { tvId: string; season: number; episode: number; server?: string };
 
 const PROVIDERS = ["VidNest", "VidZen", "VidFast", "VidsrcCC", "VidsrcTO", "Embed (HD)", "VidsrcVIP", "Vidjoy", "Videasy"] as const;
 type ProviderName = (typeof PROVIDERS)[number];
@@ -46,21 +46,25 @@ function StarRating({ rating }: { rating: number }) {
   );
 }
 
-export default function WatchTVDashboard({ tvId, season, episode }: WatchTVDashboardType) {
+export default function WatchTVDashboard({ tvId, season, episode, server }: WatchTVDashboardType) {
   const [iframeLoading, setIframeLoading] = useState(true);
   const [isError, setIsError] = useState(false);
-  const [providerName, setProviderName] = useState<ProviderName>("VidNest");
+  const [providerName, setProviderName] = useState<ProviderName>(
+    () => (PROVIDERS as readonly string[]).includes(server ?? "") ? server as ProviderName : "VidNest"
+  );
   const [isSeasonOpen, setIsSeasonOpen] = useState(false);
   const [isServerOpen, setIsServerOpen] = useState(false);
   const [castPage, setCastPage] = useState(0);
+  const [epCompact, setEpCompact] = useState(false);
+  const EP_RANGE_LIST = 10;
+  const EP_RANGE_COMPACT = 20;
+  const [epRange, setEpRange] = useState(() => Math.floor((episode - 1) / EP_RANGE_LIST));
   const CAST_PER_PAGE = 8;
   const navigate = useNavigate();
 
   const { data: showDetail, isLoading, error } = useTVDetails(Number(tvId));
   const { data: seasonData } = useTVSeason(Number(tvId), season);
-  const { data: suggestedShows } = useDiscoverTV(
-    showDetail?.genres?.map((g) => g.id) ?? undefined
-  );
+  const { data: suggestedShows } = useDiscoverTV(showDetail?.genres?.map((g) => g.id) ?? undefined);
 
   const date = showDetail ? new Date(showDetail.first_air_date) : null;
   const mainSeasons = showDetail?.seasons.filter((s) => s.season_number > 0) ?? [];
@@ -71,8 +75,19 @@ export default function WatchTVDashboard({ tvId, season, episode }: WatchTVDashb
     setIsError(false);
   }, [tvId, season, episode, providerName]);
 
+  useEffect(() => {
+    const range = epCompact ? EP_RANGE_COMPACT : EP_RANGE_LIST;
+    setEpRange(Math.floor((episode - 1) / range));
+  }, [episode, season, epCompact]);
+
   const navigateToEpisode = (s: number, e: number) =>
-    navigate({ to: "/watchTV/$tvId", params: { tvId }, search: { season: s, episode: e } });
+    navigate({ to: "/watchTV/$tvId", params: { tvId }, search: { season: s, episode: e, server: providerName } });
+
+  const selectServer = (name: ProviderName) => {
+    setProviderName(name);
+    setIsServerOpen(false);
+    navigate({ to: "/watchTV/$tvId", params: { tvId }, search: (prev) => ({ ...prev, server: name }) });
+  };
 
   const iframeSrc = getSource(providerName, tvId, season, episode);
 
@@ -133,7 +148,7 @@ export default function WatchTVDashboard({ tvId, season, episode }: WatchTVDashb
                   {isServerOpen && (
                     <div className="absolute top-full mt-1 left-0 bg-[#111827] border border-white/10 rounded-xl overflow-hidden z-50 min-w-[160px] max-h-60 overflow-y-auto shadow-2xl">
                       {PROVIDERS.map((name) => (
-                        <button key={name} onClick={() => { setProviderName(name); setIsServerOpen(false); }}
+                        <button key={name} onClick={() => selectServer(name)}
                           className={`w-full text-left px-4 py-2.5 text-sm transition-colors text-white hover:bg-white/5 ${providerName === name ? "text-green-400 bg-white/5" : ""}`}
                         >{name}</button>
                       ))}
@@ -167,25 +182,23 @@ export default function WatchTVDashboard({ tvId, season, episode }: WatchTVDashb
               </div>
             </div>
 
-            {/* Episode pills */}
-            {seasonData && (
-              <div className="flex flex-wrap gap-2">
-                {seasonData.episodes.map((ep) => (
-                  <button key={ep.episode_number} onClick={() => navigateToEpisode(season, ep.episode_number)} title={ep.name}
-                    className={`w-10 h-10 rounded-lg text-sm font-medium transition-colors ${episode === ep.episode_number ? "bg-green-600 text-white" : "bg-white/5 border border-white/10 text-gray-300 hover:bg-white/10"}`}
-                  >{ep.episode_number}</button>
-                ))}
-              </div>
-            )}
-
-            {/* Title + overview */}
-            <div className="flex flex-col gap-2">
-              <h2 className="text-white font-bold text-2xl md:text-3xl leading-tight">{showDetail.name}</h2>
-              {showDetail.tagline && (
-                <p className="text-gray-500 italic text-sm">{showDetail.tagline}</p>
-              )}
-              <p className="text-gray-400 text-sm leading-relaxed">{showDetail.overview}</p>
-            </div>
+            {/* Title + back link + overview */}
+            {(() => {
+              const currentEp = seasonData?.episodes.find(e => e.episode_number === episode);
+              return (
+                <div className="flex flex-col gap-1">
+                  <h2 className="text-white font-bold text-2xl md:text-3xl leading-tight">{showDetail.name}</h2>
+                  {currentEp && (
+                    <p className="text-green-400 text-sm font-medium">
+                      S{season} E{episode}{currentEp.name ? ` — ${currentEp.name}` : ""}
+                    </p>
+                  )}
+                  <p className="text-gray-400 text-sm leading-relaxed mt-1">
+                    {currentEp?.overview || showDetail.overview}
+                  </p>
+                </div>
+              );
+            })()}
 
             {/* Info card */}
             <div className="relative w-full rounded-2xl overflow-hidden">
@@ -193,29 +206,117 @@ export default function WatchTVDashboard({ tvId, season, episode }: WatchTVDashb
                 <img src={`https://image.tmdb.org/t/p/w1280${showDetail.backdrop_path}`} alt=""
                   className="absolute inset-0 w-full h-full object-cover" />
               )}
-              <div className="absolute inset-0 bg-gradient-to-t from-black via-black/80 to-black/30" />
-              <div className="absolute inset-0 bg-gradient-to-r from-black/70 to-transparent" />
-              <div className="relative z-10 flex flex-col gap-3 p-5 md:p-7">
-                <div className="flex items-center gap-2 flex-wrap">
+              <div className="absolute inset-0 bg-gradient-to-r from-[#030712] via-[#030712]/95 to-[#030712]/40" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#030712]/70 to-transparent" />
+              <div className="relative z-10 flex flex-col gap-3.5 p-5 md:p-6">
+                {/* Rating */}
+                <div className="flex items-center gap-2.5">
                   <StarRating rating={showDetail.vote_average} />
-                  <span className="text-green-400 font-semibold text-sm">
-                    {showDetail.vote_average.toFixed(1)}<span className="text-gray-400 font-normal">/10</span>
-                  </span>
+                  <span className="text-white font-bold text-sm">{showDetail.vote_average.toFixed(1)}</span>
+                  <span className="text-gray-500 text-sm">/10</span>
                 </div>
-                <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
-                  {date && !isNaN(date.getFullYear()) && (
-                    <span className="text-gray-400">Year: <span className="text-white font-medium">{date.getFullYear()}</span></span>
-                  )}
-                  <span className="text-gray-400">Seasons: <span className="text-white font-medium">{showDetail.number_of_seasons}</span></span>
-                  <span className="text-gray-400">Status: <span className="text-white font-medium">{showDetail.status}</span></span>
+                {/* Meta */}
+                <div className="flex items-center gap-2 text-sm flex-wrap">
+                  {date && !isNaN(date.getFullYear()) && <span className="text-white font-medium">{date.getFullYear()}</span>}
+                  <span className="text-gray-600">·</span>
+                  <span className="text-gray-400">{showDetail.number_of_seasons} Season{showDetail.number_of_seasons !== 1 ? "s" : ""}</span>
+                  <span className="text-gray-600">·</span>
+                  <span className={`px-2.5 py-0.5 text-xs font-medium rounded-full border ${
+                    showDetail.status === "Returning Series" ? "bg-green-500/15 text-green-400 border-green-500/25" :
+                    showDetail.status === "Ended" ? "bg-gray-700/50 text-gray-400 border-gray-600/30" :
+                    "bg-blue-500/15 text-blue-400 border-blue-500/25"
+                  }`}>{showDetail.status}</span>
                 </div>
-                <div className="flex flex-wrap gap-2">
-                  {showDetail.genres.map((g) => (
-                    <span key={g.id} className="border border-white/20 text-gray-200 text-xs px-3 py-1 rounded-full">{g.name}</span>
-                  ))}
+                {/* Genres + back button */}
+                <div className="flex items-center justify-between gap-3 flex-wrap">
+                  <div className="flex flex-wrap gap-1.5">
+                    {showDetail.genres.map((g) => (
+                      <span key={g.id} className="text-xs px-2.5 py-1 rounded-lg bg-white/8 text-gray-300 border border-white/10">{g.name}</span>
+                    ))}
+                  </div>
+                  <Link to="/tvInfo/$tvId" params={{ tvId }}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors border border-white/20 shrink-0"
+                  >
+                    <ChevronLeft className="size-3.5" /> Back to Details
+                  </Link>
                 </div>
               </div>
             </div>
+
+            {/* Episode section */}
+            {seasonData && (() => {
+              const totalEps = seasonData.episodes.length;
+              const epRange_ = epCompact ? EP_RANGE_COMPACT : EP_RANGE_LIST;
+              const totalRanges = Math.ceil(totalEps / epRange_);
+              const safeRange = Math.min(epRange, totalRanges - 1);
+              const rangeStart = safeRange * epRange_;
+              const rangeEnd = Math.min(rangeStart + epRange_, totalEps);
+              const visibleEps = seasonData.episodes.slice(rangeStart, rangeEnd);
+              return (
+                <div className="flex flex-col gap-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-gray-500 text-xs font-medium uppercase tracking-wider">Episodes</span>
+                    <button
+                      onClick={() => setEpCompact(v => !v)}
+                      className="flex items-center gap-1.5 text-xs text-gray-400 hover:text-white transition-colors px-2 py-1 rounded-md hover:bg-white/5"
+                    >
+                      <LayoutGrid className="size-3.5" />
+                      {epCompact ? "Cards" : "Compact"}
+                    </button>
+                  </div>
+
+                  {totalRanges > 1 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {Array.from({ length: totalRanges }, (_, i) => {
+                        const lo = i * epRange_ + 1;
+                        const hi = Math.min(lo + epRange_ - 1, totalEps);
+                        const hasActive = episode >= lo && episode <= hi;
+                        return (
+                          <button key={i} onClick={() => setEpRange(i)}
+                            className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${i === safeRange ? "bg-white text-black" : hasActive ? "bg-green-600/30 text-green-400 border border-green-500/40" : "bg-white/5 border border-white/10 text-gray-400 hover:text-white hover:bg-white/10"}`}
+                          >{lo}–{hi}</button>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {epCompact ? (
+                    <div className="flex flex-wrap gap-2">
+                      {visibleEps.map((ep) => (
+                        <button key={ep.episode_number} onClick={() => navigateToEpisode(season, ep.episode_number)} title={ep.name}
+                          className={`w-10 h-10 rounded-lg text-sm font-medium transition-colors ${episode === ep.episode_number ? "bg-green-600 text-white" : "bg-white/5 border border-white/10 text-gray-300 hover:bg-white/10"}`}
+                        >{ep.episode_number}</button>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="flex flex-col gap-1">
+                      {visibleEps.map((ep) => {
+                        const isActive = ep.episode_number === episode;
+                        return (
+                          <button key={ep.episode_number} onClick={() => navigateToEpisode(season, ep.episode_number)}
+                            className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-left transition-colors ${isActive ? "bg-green-600/20 border border-green-500/40" : "hover:bg-white/5 border border-transparent"}`}
+                          >
+                            <div className="relative flex-shrink-0 w-20 aspect-video rounded overflow-hidden bg-white/5">
+                              {ep.still_path ? (
+                                <img src={`https://image.tmdb.org/t/p/w185${ep.still_path}`} alt="" className="w-full h-full object-cover" />
+                              ) : (
+                                <div className="w-full h-full flex items-center justify-center">
+                                  <Play className="size-3 text-gray-600" />
+                                </div>
+                              )}
+                            </div>
+                            <div className="min-w-0">
+                              <p className={`text-xs font-semibold ${isActive ? "text-green-400" : "text-gray-500"}`}>EP {ep.episode_number}</p>
+                              <p className={`text-sm leading-snug line-clamp-2 ${isActive ? "text-white" : "text-gray-300"}`}>{ep.name || `Episode ${ep.episode_number}`}</p>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
 
             {/* Cast — paginated grid */}
             {showDetail.credits?.cast && showDetail.credits.cast.length > 0 && (() => {

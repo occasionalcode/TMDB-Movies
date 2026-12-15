@@ -1,11 +1,12 @@
 import { Skeleton } from "@/components/ui/skeleton";
 import { useState } from "react";
 import { useDiscoverMovies, useMovieDetails, useMovieHLS } from "@/api/tmdb-fetch";
+import { Link, useNavigate } from "@tanstack/react-router";
 import VideoPlayer from "../-VideoPlayer";
 import { ChevronDown, ChevronLeft, ChevronRight, HeartCrack, Star, User } from "lucide-react";
 import { WatchMovieCards } from "./-WatchMovieCards";
 
-type WatchDashboardType = { movieId: string };
+type WatchDashboardType = { movieId: string; server?: string };
 
 function getPageItems(current: number, total: number): (number | "...")[] {
   if (total <= 7) return Array.from({ length: total }, (_, i) => i);
@@ -28,9 +29,10 @@ function StarRating({ rating }: { rating: number }) {
   );
 }
 
-export default function WatchDashboard({ movieId }: WatchDashboardType) {
+export default function WatchDashboard({ movieId, server }: WatchDashboardType) {
+  const navigate = useNavigate();
   const [iframeLoading, setIframeLoading] = useState(true);
-  const [HLSPlayer, setHLSPlayer] = useState(false);
+  const [HLSPlayer, setHLSPlayer] = useState(() => server === "GAB");
   const [isError, setIsError] = useState(false);
   const [isServerOpen, setIsServerOpen] = useState(false);
   const [castPage, setCastPage] = useState(0);
@@ -56,7 +58,22 @@ export default function WatchDashboard({ movieId }: WatchDashboardType) {
     { name: "Vidjoy",     source: `https://vidjoy.pro/embed/movie/${movieId}` },
     { name: "Videasy",    source: `https://player.videasy.net/movie/${movieId}?color=c026d3` },
   ];
-  const [media, setMedia] = useState<Provider>(streams[0]);
+  const [media, setMedia] = useState<Provider>(
+    () => streams.find((s) => s.name === server) ?? streams[0]
+  );
+
+  const selectStream = (stream: Provider) => {
+    setMedia(stream);
+    setHLSPlayer(false);
+    setIsServerOpen(false);
+    navigate({ to: "/watch/$movieId", params: { movieId }, search: { server: stream.name } });
+  };
+
+  const selectHLS = () => {
+    setHLSPlayer(true);
+    setIsServerOpen(false);
+    navigate({ to: "/watch/$movieId", params: { movieId }, search: { server: "GAB" } });
+  };
 
   return (
     <div className="flex pt-16 md:pt-20 pb-16 md:pb-20 flex-col lg:flex-row px-4 md:px-6 lg:px-10 gap-6 lg:gap-10">
@@ -139,12 +156,12 @@ export default function WatchDashboard({ movieId }: WatchDashboardType) {
                   <div className="absolute top-full mt-1 left-0 bg-[#111827] border border-white/10 rounded-xl overflow-hidden z-50 min-w-[160px] max-h-60 overflow-y-auto shadow-2xl">
                     {streams.map((stream) => (
                       <button key={stream.source}
-                        onClick={() => { setMedia(stream); setHLSPlayer(false); setIsServerOpen(false); }}
+                        onClick={() => selectStream(stream)}
                         className={`w-full text-left px-4 py-2.5 text-sm transition-colors text-white hover:bg-white/5 ${media.name === stream.name && !HLSPlayer ? "text-green-400 bg-white/5" : ""}`}
                       >{stream.name}</button>
                     ))}
                     <div className="border-t border-white/10">
-                      <button onClick={() => { setHLSPlayer(true); setIsServerOpen(false); }}
+                      <button onClick={selectHLS}
                         className={`w-full text-left px-4 py-2.5 text-sm transition-colors hover:bg-white/5 ${HLSPlayer ? "text-green-400 bg-white/5" : "text-green-500"}`}
                       >GAB (NO ADS)</button>
                     </div>
@@ -168,26 +185,40 @@ export default function WatchDashboard({ movieId }: WatchDashboardType) {
                 <img src={`https://image.tmdb.org/t/p/w1280${moviedetail.backdrop_path}`} alt=""
                   className="absolute inset-0 w-full h-full object-cover" />
               )}
-              <div className="absolute inset-0 bg-gradient-to-t from-black via-black/80 to-black/30" />
-              <div className="absolute inset-0 bg-gradient-to-r from-black/70 to-transparent" />
-              <div className="relative z-10 flex flex-col gap-3 p-5 md:p-7">
-                <div className="flex items-center gap-2 flex-wrap">
+              <div className="absolute inset-0 bg-gradient-to-r from-[#030712] via-[#030712]/95 to-[#030712]/40" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#030712]/70 to-transparent" />
+              <div className="relative z-10 flex flex-col gap-3.5 p-5 md:p-6">
+                <div className="flex items-center gap-2.5">
                   <StarRating rating={moviedetail.vote_average} />
-                  <span className="text-green-400 font-semibold text-sm">
-                    {moviedetail.vote_average.toFixed(1)}<span className="text-gray-400 font-normal">/10</span>
-                  </span>
+                  <span className="text-white font-bold text-sm">{moviedetail.vote_average.toFixed(1)}</span>
+                  <span className="text-gray-500 text-sm">/10</span>
                 </div>
-                <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
-                  <span className="text-gray-400">Year: <span className="text-white font-medium">{date.getFullYear()}</span></span>
+                <div className="flex items-center gap-2 text-sm flex-wrap">
+                  {!isNaN(date.getFullYear()) && <span className="text-white font-medium">{date.getFullYear()}</span>}
                   {moviedetail.runtime > 0 && (
-                    <span className="text-gray-400">Runtime: <span className="text-white font-medium">{moviedetail.runtime} min</span></span>
+                    <>
+                      <span className="text-gray-600">·</span>
+                      <span className="text-gray-400">{Math.floor(moviedetail.runtime / 60)}h {moviedetail.runtime % 60}m</span>
+                    </>
                   )}
-                  <span className="text-gray-400">Status: <span className="text-white font-medium">{moviedetail.status}</span></span>
+                  <span className="text-gray-600">·</span>
+                  <span className={`px-2.5 py-0.5 text-xs font-medium rounded-full border ${
+                    moviedetail.status === "Released" ? "bg-green-500/15 text-green-400 border-green-500/25" :
+                    moviedetail.status === "Post Production" ? "bg-blue-500/15 text-blue-400 border-blue-500/25" :
+                    "bg-gray-700/50 text-gray-400 border-gray-600/30"
+                  }`}>{moviedetail.status}</span>
                 </div>
-                <div className="flex flex-wrap gap-2">
-                  {moviedetail.genres.map((g) => (
-                    <span key={g.id} className="border border-white/20 text-gray-200 text-xs px-3 py-1 rounded-full">{g.name}</span>
-                  ))}
+                <div className="flex items-center justify-between gap-3 flex-wrap">
+                  <div className="flex flex-wrap gap-1.5">
+                    {moviedetail.genres.map((g) => (
+                      <span key={g.id} className="text-xs px-2.5 py-1 rounded-lg bg-white/8 text-gray-300 border border-white/10">{g.name}</span>
+                    ))}
+                  </div>
+                  <Link to="/movieInfo/$movieId" params={{ movieId }}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors border border-white/20 shrink-0"
+                  >
+                    <ChevronLeft className="size-3.5" /> Back to Details
+                  </Link>
                 </div>
               </div>
             </div>
