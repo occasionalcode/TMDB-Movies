@@ -35,6 +35,37 @@ function getPageItems(current: number, total: number): (number | "...")[] {
   return items;
 }
 
+function EpisodeProgressBar({ pct }: { pct: number }) {
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setWidth(pct));
+    return () => cancelAnimationFrame(id);
+  }, [pct]);
+  return (
+    <>
+      <style>{`
+        @keyframes ep-glow {
+          0%, 100% { background-color: #4ade80; box-shadow: 0 0 6px 2px rgba(74,222,128,0.4); }
+          50%       { background-color: #bbf7d0; box-shadow: 0 0 14px 5px rgba(74,222,128,0.75); }
+        }
+      `}</style>
+      <div className="relative h-1.5 w-full rounded-full bg-white/10 overflow-visible">
+        <div
+          className="h-full rounded-full bg-gradient-to-r from-green-700 to-green-400 relative transition-[width] duration-1000 ease-out"
+          style={{ width: `${Math.max(width, 0)}%` }}
+        >
+          {width > 0 && (
+            <span
+              className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-1/2 w-3 h-3 rounded-full border-2 border-[#030712]"
+              style={{ animation: 'ep-glow 2s ease-in-out infinite' }}
+            />
+          )}
+        </div>
+      </div>
+    </>
+  );
+}
+
 function StarRating({ rating }: { rating: number }) {
   const filled = Math.round((rating / 10) * 5);
   return (
@@ -187,24 +218,6 @@ export default function WatchTVDashboard({ tvId, season, episode, server }: Watc
               </div>
             </div>
 
-            {/* Title + back link + overview */}
-            {(() => {
-              const currentEp = seasonData?.episodes.find(e => e.episode_number === episode);
-              return (
-                <div className="flex flex-col gap-1">
-                  <h2 className="text-white font-bold text-2xl md:text-3xl leading-tight">{showDetail.name}</h2>
-                  {currentEp && (
-                    <p className="text-green-400 text-sm font-medium">
-                      S{season} E{episode}{currentEp.name ? ` — ${currentEp.name}` : ""}
-                    </p>
-                  )}
-                  <p className="text-gray-400 text-sm leading-relaxed mt-1">
-                    {currentEp?.overview || showDetail.overview}
-                  </p>
-                </div>
-              );
-            })()}
-
             {/* Info card */}
             <div className="relative w-full rounded-2xl overflow-hidden">
               {showDetail.backdrop_path && (
@@ -213,7 +226,114 @@ export default function WatchTVDashboard({ tvId, season, episode, server }: Watc
               )}
               <div className="absolute inset-0 bg-gradient-to-r from-[#030712] via-[#030712]/95 to-[#030712]/40" />
               <div className="absolute inset-0 bg-gradient-to-t from-[#030712]/70 to-transparent" />
-              <div className="relative z-10 flex flex-col gap-3.5 p-5 md:p-6">
+              <div className="relative z-10 flex flex-col">
+
+                {/* Prev / Next episode navigation */}
+                {seasonData && (() => {
+                  const totalEps = seasonData.episodes.length;
+                  const currentSeasonIdx = mainSeasons.findIndex(s => s.season_number === season);
+                  const prevEp = episode > 1
+                    ? (seasonData.episodes.find(e => e.episode_number === episode - 1) ?? null)
+                    : currentSeasonIdx > 0
+                      ? { season_number: mainSeasons[currentSeasonIdx - 1].season_number, episode_number: mainSeasons[currentSeasonIdx - 1].episode_count, name: null as string | null, still_path: null as string | null }
+                      : null;
+
+                  const nextEp = episode < totalEps
+                    ? (seasonData.episodes.find(e => e.episode_number === episode + 1) ?? null)
+                    : currentSeasonIdx < mainSeasons.length - 1
+                      ? { season_number: mainSeasons[currentSeasonIdx + 1].season_number, episode_number: 1, name: null as string | null, still_path: null as string | null }
+                      : null;
+
+                  if (!prevEp && !nextEp) return null;
+                  const isBoth = !!(prevEp && nextEp);
+
+                  return (
+                    <div className="flex border-b border-white/[0.07]">
+                      {prevEp && (
+                        <button onClick={() => navigateToEpisode(prevEp.season_number, prevEp.episode_number)}
+                          className={`group flex items-center gap-2.5 sm:gap-3 px-3 sm:px-4 py-3 sm:py-3.5 hover:bg-white/[0.04] transition-colors text-left min-w-0 ${isBoth ? "flex-1 border-r border-white/[0.07]" : "w-full"}`}>
+                          {prevEp.still_path && (
+                            <div className="hidden sm:block w-[72px] aspect-video rounded overflow-hidden flex-shrink-0 ring-1 ring-white/10">
+                              <img src={`https://image.tmdb.org/t/p/w185${prevEp.still_path}`}
+                                alt="" className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" />
+                            </div>
+                          )}
+                          <div className="flex flex-col gap-0.5 min-w-0">
+                            <span className="text-[10px] text-green-400 font-bold uppercase tracking-widest flex items-center gap-0.5 group-hover:text-green-300 transition-colors">
+                              <ChevronLeft className="size-3 flex-shrink-0" /> Prev
+                            </span>
+                            <span className="text-[11px] text-gray-500">S{prevEp.season_number} E{prevEp.episode_number}</span>
+                            {prevEp.name && <span className="text-[13px] text-gray-200 font-medium line-clamp-1 group-hover:text-white transition-colors">{prevEp.name}</span>}
+                          </div>
+                        </button>
+                      )}
+                      {nextEp && (
+                        <button onClick={() => navigateToEpisode(nextEp.season_number, nextEp.episode_number)}
+                          className={`group flex items-center gap-2.5 sm:gap-3 px-3 sm:px-4 py-3 sm:py-3.5 hover:bg-white/[0.04] transition-colors justify-end min-w-0 ${isBoth ? "flex-1" : "w-full"}`}>
+                          <div className="flex flex-col gap-0.5 min-w-0 items-end">
+                            <span className="text-[10px] text-green-400 font-bold uppercase tracking-widest flex items-center gap-0.5 group-hover:text-green-300 transition-colors">
+                              Next <ChevronRight className="size-3 flex-shrink-0" />
+                            </span>
+                            <span className="text-[11px] text-gray-500">S{nextEp.season_number} E{nextEp.episode_number}</span>
+                            {nextEp.name && <span className="text-[13px] text-gray-200 font-medium line-clamp-1 group-hover:text-white transition-colors">{nextEp.name}</span>}
+                          </div>
+                          {nextEp.still_path && (
+                            <div className="hidden sm:block w-[72px] aspect-video rounded overflow-hidden flex-shrink-0 ring-1 ring-white/10">
+                              <img src={`https://image.tmdb.org/t/p/w185${nextEp.still_path}`}
+                                alt="" className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" />
+                            </div>
+                          )}
+                        </button>
+                      )}
+                    </div>
+                  );
+                })()}
+
+                <div className="flex flex-col gap-3.5 p-5 md:p-6">
+                {/* Title + episode + overview */}
+                {(() => {
+                  const currentEp = seasonData?.episodes.find(e => e.episode_number === episode);
+                  return (
+                    <div className="flex flex-col gap-1">
+                      <h2 className="text-white font-bold text-2xl md:text-3xl leading-tight">{showDetail.name}</h2>
+                      {currentEp && (
+                        <p className="text-green-400 text-sm font-medium">
+                          S{season} E{episode}{currentEp.name ? ` — ${currentEp.name}` : ""}
+                        </p>
+                      )}
+                      <p className="text-gray-400 text-sm leading-relaxed mt-1 line-clamp-2">
+                        {currentEp?.overview || showDetail.overview}
+                      </p>
+                    </div>
+                  );
+                })()}
+                {/* Season progress bar */}
+                {seasonData && (() => {
+                  const totalEps = seasonData.episodes.length;
+                  const pct = Math.round((episode / totalEps) * 100);
+                  const milestone =
+                    pct <= 10 ? "Just getting started — the calm before the storm." :
+                    pct <= 20 ? "The plot thickens... you're in now." :
+                    pct <= 30 ? "Starting to hook you. No turning back." :
+                    pct <= 40 ? "Picking up steam. Things are heating up." :
+                    pct <= 50 ? "Halfway through the madness." :
+                    pct <= 60 ? "Past the point of no return." :
+                    pct <= 70 ? "Things are getting intense. Hold on." :
+                    pct <= 80 ? "The end is in sight. Don't stop now." :
+                    pct <= 90 ? "So close to the finale. Almost there." :
+                    pct < 100 ? "One last push — the finale awaits!" :
+                    "Season conquered. What a ride.";
+                  return (
+                    <div className="flex flex-col gap-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] text-gray-500 uppercase tracking-widest font-medium">Season Progress</span>
+                        <span className="text-[11px] font-bold text-green-400">{pct}%</span>
+                      </div>
+                      <EpisodeProgressBar pct={pct} />
+                      <p className="text-[11px] text-gray-500 italic leading-snug">{milestone}</p>
+                    </div>
+                  );
+                })()}
                 {/* Rating */}
                 <div className="flex items-center gap-2.5">
                   <StarRating rating={showDetail.vote_average} />
@@ -244,6 +364,7 @@ export default function WatchTVDashboard({ tvId, season, episode, server }: Watc
                   >
                     <ChevronLeft className="size-3.5" /> Back to Details
                   </Link>
+                </div>
                 </div>
               </div>
             </div>
@@ -301,7 +422,7 @@ export default function WatchTVDashboard({ tvId, season, episode, server }: Watc
                           <button key={ep.episode_number} onClick={() => navigateToEpisode(season, ep.episode_number)}
                             className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-left transition-colors ${isActive ? "bg-green-600/20 border border-green-500/40" : "hover:bg-white/5 border border-transparent"}`}
                           >
-                            <div className="relative flex-shrink-0 w-20 aspect-video rounded overflow-hidden bg-white/5">
+                            <div className="relative flex-shrink-0 w-16 sm:w-20 aspect-video rounded overflow-hidden bg-white/5">
                               {ep.still_path ? (
                                 <img src={`https://image.tmdb.org/t/p/w185${ep.still_path}`} alt="" className="w-full h-full object-cover" />
                               ) : (
@@ -386,10 +507,14 @@ export default function WatchTVDashboard({ tvId, season, episode, server }: Watc
         {suggestedShows && suggestedShows.results.length > 0 && (
           <div className="flex flex-col gap-3">
             <h3 className="text-base font-semibold text-white">Recommendations</h3>
-            <div className="flex flex-col gap-1">
+            <div className="flex gap-2 overflow-x-auto pb-2 lg:flex-col lg:gap-1 lg:overflow-visible lg:pb-0 -mx-4 px-4 md:-mx-6 md:px-6 lg:mx-0 lg:px-0">
               {suggestedShows.results
                 .filter((s) => s.id !== Number(tvId))
-                .map((show) => <WatchTVCards key={show.id} show={show} />)}
+                .map((show) => (
+                  <div key={show.id} className="flex-shrink-0 w-52 lg:w-auto">
+                    <WatchTVCards show={show} />
+                  </div>
+                ))}
             </div>
           </div>
         )}

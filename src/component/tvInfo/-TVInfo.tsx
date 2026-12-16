@@ -25,7 +25,9 @@ export function TVInfo({ id }: TVInfoType) {
   const [isSeasonDropdownOpen, setIsSeasonDropdownOpen] = useState(false);
   const [activePopover, setActivePopover] = useState<"list" | "like" | "dislike" | null>(null);
   const [castPage, setCastPage] = useState(0);
+  const [epGroup, setEpGroup] = useState(0);
   const CAST_PER_PAGE = 8;
+  const EP_GROUP_SIZE = 10;
 
   useEffect(() => {
     if (activePopover) {
@@ -49,6 +51,8 @@ export function TVInfo({ id }: TVInfoType) {
       if (mainSeasons.length > 0) setSelectedSeason(mainSeasons[0].season_number);
     }
   }, [show?.id]);
+
+  useEffect(() => { setEpGroup(0); }, [selectedSeason]);
 
   if (isLoading) return <div className="min-h-dvh bg-[#030712]" />;
   if (error)
@@ -193,8 +197,25 @@ export function TVInfo({ id }: TVInfoType) {
               ))}
             </div>
           ) : seasonData && seasonData.episodes.length > 0 ? (
-            <div className="flex flex-col border-t border-[#404040] max-w-4xl">
-              {seasonData.episodes.map((episode) => (
+            <div className="flex flex-col gap-4">
+              {seasonData.episodes.length > EP_GROUP_SIZE && (() => {
+                const totalGroups = Math.ceil(seasonData.episodes.length / EP_GROUP_SIZE);
+                return (
+                  <div className="flex flex-wrap gap-2">
+                    {Array.from({ length: totalGroups }, (_, i) => {
+                      const lo = i * EP_GROUP_SIZE + 1;
+                      const hi = Math.min(lo + EP_GROUP_SIZE - 1, seasonData.episodes.length);
+                      return (
+                        <button key={i} onClick={() => setEpGroup(i)}
+                          className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${i === epGroup ? "bg-white text-black" : "bg-white/5 border border-white/10 text-gray-400 hover:text-white hover:bg-white/10"}`}
+                        >{lo}–{hi}</button>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
+              <div className="flex flex-col border-t border-[#404040] max-w-4xl">
+                {seasonData.episodes.slice(epGroup * EP_GROUP_SIZE, (epGroup + 1) * EP_GROUP_SIZE).map((episode) => (
                 <Link key={episode.id} to="/watchTV/$tvId" params={{ tvId: show.id.toString() }}
                   search={{ season: episode.season_number, episode: episode.episode_number }}
                   className="group flex items-center gap-4 md:gap-6 py-5 px-4 hover:bg-[#242424]/50 border-b border-[#404040] transition-colors rounded-lg">
@@ -225,7 +246,8 @@ export function TVInfo({ id }: TVInfoType) {
                     )}
                   </div>
                 </Link>
-              ))}
+                ))}
+              </div>
             </div>
           ) : (
             <p className="text-gray-500 py-10 text-center">No episodes available for this season.</p>
