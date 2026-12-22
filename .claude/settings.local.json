@@ -7,7 +7,9 @@
       "PowerShell(Get-ChildItem -Path \"d:\\\\Code\\\\Personal\\\\TMDB-MOVIES\" -Recurse -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match \"^\\(src|routes|pages|components\\)$\" } | Select-Object -ExpandProperty FullName | Sort-Object -Unique)",
       "Bash(Get-ChildItem \"d:\\\\Code\\\\Personal\\\\TMDB-MOVIES\\\\public\" -Recurse)",
       "Bash(Select-Object FullName)",
-      "Bash(node -e \"console.log\\(require\\('./node_modules/rollup/package.json'\\).version\\)\")"
+      "Bash(node -e \"console.log\\(require\\('./node_modules/rollup/package.json'\\).version\\)\")",
+      "Bash(node -e \"console.log\\(require\\('./node_modules/@tailwindcss/oxide/package.json'\\).version\\)\")",
+      "Bash(node -e ' *)"
     ]
   }
 }
