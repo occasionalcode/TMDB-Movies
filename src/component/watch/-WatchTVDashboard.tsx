@@ -89,7 +89,7 @@ export default function WatchTVDashboard({ tvId, season, episode, server }: Watc
   const [epCompact, setEpCompact] = useState(false);
   const EP_RANGE_LIST = 10;
   const EP_RANGE_COMPACT = 20;
-  const [epRange, setEpRange] = useState(() => Math.floor((episode - 1) / EP_RANGE_LIST));
+  const [epRange, setEpRange] = useState(0);
   const CAST_PER_PAGE = 8;
   const navigate = useNavigate();
 
@@ -107,14 +107,23 @@ export default function WatchTVDashboard({ tvId, season, episode, server }: Watc
   const currentSeasonInfo = mainSeasons.find((s) => s.season_number === season);
 
   useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, [tvId, season, episode]);
+
+  useEffect(() => {
     setIframeLoading(true);
     setIsError(false);
   }, [tvId, season, episode, providerName]);
 
   useEffect(() => {
     const range = epCompact ? EP_RANGE_COMPACT : EP_RANGE_LIST;
-    setEpRange(Math.floor((episode - 1) / range));
-  }, [episode, season, epCompact]);
+    if (seasonData) {
+      const idx = seasonData.episodes.findIndex(e => e.episode_number === episode);
+      setEpRange(Math.floor(Math.max(idx, 0) / range));
+    } else {
+      setEpRange(0);
+    }
+  }, [episode, season, epCompact, seasonData]);
 
   const navigateToEpisode = (s: number, e: number) =>
     navigate({ to: "/watchTV/$tvId", params: { tvId }, search: { season: s, episode: e, server: providerName } });
@@ -232,14 +241,15 @@ export default function WatchTVDashboard({ tvId, season, episode, server }: Watc
                 {seasonData && (() => {
                   const totalEps = seasonData.episodes.length;
                   const currentSeasonIdx = mainSeasons.findIndex(s => s.season_number === season);
-                  const prevEp = episode > 1
-                    ? (seasonData.episodes.find(e => e.episode_number === episode - 1) ?? null)
+                  const currentEpIdx = seasonData.episodes.findIndex(e => e.episode_number === episode);
+                  const prevEp = currentEpIdx > 0
+                    ? seasonData.episodes[currentEpIdx - 1]
                     : currentSeasonIdx > 0
                       ? { season_number: mainSeasons[currentSeasonIdx - 1].season_number, episode_number: mainSeasons[currentSeasonIdx - 1].episode_count, name: null as string | null, still_path: null as string | null }
                       : null;
 
-                  const nextEp = episode < totalEps
-                    ? (seasonData.episodes.find(e => e.episode_number === episode + 1) ?? null)
+                  const nextEp = currentEpIdx >= 0 && currentEpIdx < totalEps - 1
+                    ? seasonData.episodes[currentEpIdx + 1]
                     : currentSeasonIdx < mainSeasons.length - 1
                       ? { season_number: mainSeasons[currentSeasonIdx + 1].season_number, episode_number: 1, name: null as string | null, still_path: null as string | null }
                       : null;
@@ -310,7 +320,8 @@ export default function WatchTVDashboard({ tvId, season, episode, server }: Watc
                 {/* Season progress bar */}
                 {seasonData && (() => {
                   const totalEps = seasonData.episodes.length;
-                  const pct = Math.round((episode / totalEps) * 100);
+                  const currentEpIdx = seasonData.episodes.findIndex(e => e.episode_number === episode);
+                  const pct = currentEpIdx >= 0 ? Math.round(((currentEpIdx + 1) / totalEps) * 100) : 0;
                   const milestone =
                     pct <= 10 ? "Just getting started — the calm before the storm." :
                     pct <= 20 ? "The plot thickens... you're in now." :
@@ -378,6 +389,7 @@ export default function WatchTVDashboard({ tvId, season, episode, server }: Watc
               const rangeStart = safeRange * epRange_;
               const rangeEnd = Math.min(rangeStart + epRange_, totalEps);
               const visibleEps = seasonData.episodes.slice(rangeStart, rangeEnd);
+              const currentEpIdx = seasonData.episodes.findIndex(e => e.episode_number === episode);
               return (
                 <div className="flex flex-col gap-3">
                   <div className="flex items-center justify-between">
@@ -394,9 +406,11 @@ export default function WatchTVDashboard({ tvId, season, episode, server }: Watc
                   {totalRanges > 1 && (
                     <div className="flex flex-wrap gap-1.5">
                       {Array.from({ length: totalRanges }, (_, i) => {
-                        const lo = i * epRange_ + 1;
-                        const hi = Math.min(lo + epRange_ - 1, totalEps);
-                        const hasActive = episode >= lo && episode <= hi;
+                        const sliceStart = i * epRange_;
+                        const sliceEnd = Math.min((i + 1) * epRange_, totalEps) - 1;
+                        const lo = seasonData.episodes[sliceStart]?.episode_number ?? sliceStart + 1;
+                        const hi = seasonData.episodes[sliceEnd]?.episode_number ?? sliceEnd + 1;
+                        const hasActive = currentEpIdx >= sliceStart && currentEpIdx <= sliceEnd;
                         return (
                           <button key={i} onClick={() => setEpRange(i)}
                             className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${i === safeRange ? "bg-white text-black" : hasActive ? "bg-green-600/30 text-green-400 border border-green-500/40" : "bg-white/5 border border-white/10 text-gray-400 hover:text-white hover:bg-white/10"}`}

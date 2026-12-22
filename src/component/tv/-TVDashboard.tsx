@@ -1,6 +1,7 @@
 import LoadingScreen from "@/layouts/-LoadingScreen";
 import { TVBanner, TVCategories } from ".";
 import { useDiscoverTV } from "@/api/tmdb-fetch";
+import { useEffect } from "react";
 
 export function TVDashboard() {
   const categories = [
@@ -12,6 +13,10 @@ export function TVDashboard() {
     { category: "Documentary", genreId: 99 },
     { category: "Action & Adventure", genreId: 10759 },
   ];
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, []);
 
   const {
     data: banner,

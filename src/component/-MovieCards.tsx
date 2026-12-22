@@ -1,49 +1,63 @@
 import { Result } from "@/types/tmdb-types";
 import { Link } from "@tanstack/react-router";
-import { EyeOff, HeartCrack } from "lucide-react";
-import MovieImage from "./-MovieImage";
+import { EyeOff, Play, Star, User } from "lucide-react";
 
 type MovieCardsTypes = {
   movie: Result;
 };
 
-export function MovieCards(movie: MovieCardsTypes) {
+export function MovieCards({ movie }: MovieCardsTypes) {
   return (
     <Link
       to="/movieInfo/$movieId"
-      params={{ movieId: movie.movie.id.toString() }}
-      className="relative flex flex-col justify-center items-center"
-      key={movie.movie.id}
+      params={{ movieId: movie.id.toString() }}
+      className="group flex flex-col gap-2"
     >
-      <div
-        className={`bg-gradient-to-t from-black to-transparent aspect-[2/3] h-full absolute z-0 ${movie.movie.adult ? "backdrop-blur-3xl" : "hidden"}`}
-      >
-        <div className="flex justify-center items-center w-full h-full">
-          <EyeOff className="  text-white" />
-        </div>
-      </div>
-      <div className="w-full flex items-center justify-center ">
-        {movie.movie.poster_path ? (
-          <MovieImage
-            className={`object-cover aspect-[2/3] w-64 rounded-md `}
-            imgLink={`${movie.movie.poster_path}`}
-            alt="poster"
+      <div className="relative rounded-xl overflow-hidden bg-white/5 aspect-[2/3]">
+        {movie.poster_path ? (
+          <img
+            src={`https://image.tmdb.org/t/p/w342${movie.poster_path}`}
+            alt={movie.title}
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
           />
-        ) : movie.movie.backdrop_path ? (
-          <MovieImage
-            className={`object-cover aspect-[2/3] w-64 rounded-md `}
-            imgLink={`${movie.movie.backdrop_path}`}
-            alt="poster"
+        ) : movie.backdrop_path ? (
+          <img
+            src={`https://image.tmdb.org/t/p/w342${movie.backdrop_path}`}
+            alt={movie.title}
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
           />
         ) : (
-          <div className="object-cover aspect-[2/3] w-64 rounded-md bg-gradient-to-tr from-red-600 to-purple-500  flex flex-col gap-2 justify-center items-center">
-            <HeartCrack className="text-white" />
-            <p className="text-white">No image</p>
+          <div className="w-full h-full flex items-center justify-center bg-white/5">
+            <User className="size-8 text-gray-600" />
           </div>
         )}
+        {movie.adult && (
+          <div className="absolute inset-0 backdrop-blur-3xl flex items-center justify-center">
+            <EyeOff className="text-white" />
+          </div>
+        )}
+        <div className="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition-colors" />
+        <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+          <Play className="size-10 text-white drop-shadow-xl" fill="white" />
+        </div>
       </div>
-      <p className="text-white absolute bottom-0 z-10 ">{movie.movie.title}</p>
-      <div className="hover:bg-gradient-to-t from-black to-transparent  aspect-[2/3] h-full absolute z-0"></div>
+      <div>
+        <p className="text-white text-sm font-medium leading-snug line-clamp-1 group-hover:text-red-400 transition-colors">
+          {movie.title}
+        </p>
+        <div className="flex items-center gap-1.5 text-xs text-gray-500 mt-0.5">
+          {movie.release_date && <span>{movie.release_date.slice(0, 4)}</span>}
+          {movie.vote_average > 0 && (
+            <>
+              <span>•</span>
+              <span className="flex items-center gap-0.5">
+                <Star className="size-3 fill-yellow-400 text-yellow-400" />
+                {movie.vote_average.toFixed(1)}
+              </span>
+            </>
+          )}
+        </div>
+      </div>
     </Link>
   );
 }

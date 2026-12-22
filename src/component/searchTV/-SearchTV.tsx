@@ -20,6 +20,10 @@ export function SearchTV() {
   }, []);
 
   useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, [page]);
+
+  useEffect(() => {
     const handler = setTimeout(() => {
       setDebouncedQuery(query);
     }, 1000);

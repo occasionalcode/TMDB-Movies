@@ -34,6 +34,10 @@ export function SearchMulti() {
     navigate({ to: "/search", search: { query: debouncedQuery, page: 1 } });
   }, [debouncedQuery]);
 
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, [page]);
+
   const visibleResults = data?.results.filter(
     (item) => item.media_type === "movie" || item.media_type === "tv"
   ) ?? [];

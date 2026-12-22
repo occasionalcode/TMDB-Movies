@@ -3,6 +3,7 @@ import { TVCards } from "../-TVCards";
 import Pagination from "../-Pagination";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { TVGenreDialog } from "./-TVGenreDialog";
+import { useEffect } from "react";
 
 type DiscoverTVTypes = {
   shows: TMDBTVShows;
@@ -11,6 +12,10 @@ type DiscoverTVTypes = {
 export function DiscoverTV({ shows }: DiscoverTVTypes) {
   const { page } = useSearch({ from: "/tv/explore/" });
   const navigate = useNavigate();
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, [page]);
 
   return (
     <div className="pb-10 mobileS:px-3 px-5 max-w-[1440px] mx-auto">
