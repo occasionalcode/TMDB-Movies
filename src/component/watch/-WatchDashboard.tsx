@@ -45,6 +45,10 @@ export default function WatchDashboard({ movieId, server }: WatchDashboardType) 
   );
 
   useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, [movieId]);
+
+  useEffect(() => {
     if (moviedetail) document.title = `NEFELIX | ${moviedetail.title}`;
     return () => { document.title = "NEFELIX"; };
   }, [moviedetail]);

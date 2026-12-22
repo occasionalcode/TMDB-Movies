@@ -4,16 +4,19 @@ import { GenreDialog } from "./-GenreDialog";
 import { MovieCards } from "../-MovieCards";
 import Pagination from "../-Pagination";
 import { useNavigate, useSearch } from "@tanstack/react-router";
+import { useEffect } from "react";
 
 type DiscoverMovieTypes = {
   movies: TMDBMovies;
 };
 
 export function DiscoverMovies({ movies }: DiscoverMovieTypes) {
-  //   console.log(movies.movies.results[0].title);
-
   const { page } = useSearch({ from: "/movies/explore/" });
   const navigate = useNavigate();
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, [page]);
 
   return (
     <div className="pb-10 mobileS:px-3 max-w-[1440px] mx-auto">

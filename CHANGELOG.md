@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.2.0] - 2026-12-22
+
+### Added
+- "Discover More" infinite-scroll section below "More Like This" on `MovieInfo` and `TVInfo` detail pages, filtered by the same genres as the current title and lazy-loading additional pages as the user scrolls.
+- Floating "Back to Top" button on detail pages — fixed position, visible only when the Discover More section enters the viewport, with smooth scroll and a slide-in CSS transition.
+- Ratings (⭐ X.X) added to all card components (`MovieCards`, `TVCards`) displayed below the poster alongside the release year.
+
+### Changed
+- Unified all movie and TV card components across carousels, Explore, and Search pages into a consistent format: full-width `aspect-[2/3]` poster with rounded corners, hover scale + play button overlay, and title / year / star rating displayed below the image. Removed the old fixed `w-64` width and absolute-positioned title overlay.
+- Replaced `% Match` rating display with `⭐ X.X` star format in `MovieInfo` and `TVInfo` hero sections for consistency.
+- "Back to Top" button styled red (`bg-red-500`) with white text; circle on mobile, labeled pill on desktop.
+- "Discover More" section header changed to left-aligned, matching the "More Like This" heading style.
+- "More Like This" and "Discover More" grids now use 3 columns on mobile (up from 2), stepping to 4 → 5 → 6 on larger screens.
+- Hero content on `MovieInfo` and `TVInfo` detail pages is now fully centered on mobile (metadata badges, overview text, and action buttons), left-aligned on `md+`.
+- Added `window.scrollTo({ top: 0 })` on every page navigation: movie/TV detail pages, watch pages, Explore, Search, and dashboard routes.
+- Fixed TMDB continuous episode numbering bugs in `WatchTVDashboard` — all four episode-index comparisons now use `findIndex` against `episode_number` instead of raw arithmetic, correcting navigation, progress bar percentage, and range pill highlighting for shows like One Piece where episode numbers don't start at 1.
+- Fixed infinite scroll prematurely incrementing pages before genre-filtered data had loaded — replaced `IntersectionObserver` with a stable `window` scroll handler using mutable refs (`discoverPageRef`, `discoverReadyRef`, `discoverLoadingRef`) to avoid stale closures entirely.
+
 ## [1.1.0] - 2026-05-18
 
 ### Added
