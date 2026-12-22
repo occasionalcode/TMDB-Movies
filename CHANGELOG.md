@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.3.0] - 2026-12-22
+
+### Added
+- Progressive Web App (PWA) support — the app is now installable on Android, iOS, and desktop.
+- `vite-plugin-pwa` integrated into the Vite build pipeline with auto-updating service worker (`registerType: autoUpdate`).
+- Workbox service worker with runtime caching strategies: NetworkFirst for TMDB API calls (24h cache fallback), CacheFirst for TMDB images (30-day cache).
+- Full icon set generated from the app logo: `favicon.ico`, `pwa-64x64.png`, `pwa-192x192.png`, `pwa-512x512.png`, `maskable-icon-512x512.png`, `apple-touch-icon-180x180.png`.
+- `manifest.webmanifest` with app name, theme color `#030712`, standalone display mode, and all icon sizes.
+- `generate-pwa-assets` npm script for regenerating all PWA icon sizes from `public/logo.svg` via `@vite-pwa/assets-generator`.
+- `index.html` updated with `<meta name="theme-color">`, `<meta name="description">`, apple-touch-icon link, and `favicon.ico` link.
+
+### Changed
+- Updated app logo to the straw hat icon; re-ran `generate-pwa-assets` to propagate the new logo to all PWA icon sizes and the service worker precache manifest.
+
 ## [1.2.0] - 2026-12-22
 
 ### Added
