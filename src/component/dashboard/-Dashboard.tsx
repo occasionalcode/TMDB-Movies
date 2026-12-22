@@ -1,6 +1,7 @@
 import LoadingScreen from "@/layouts/-LoadingScreen";
 import { Banner, MovieCategories } from ".";
 import { useDiscoverMovies } from "@/api/tmdb-fetch";
+import { useEffect } from "react";
 
 export function Dashboard() {
   const categories = [
@@ -12,6 +13,10 @@ export function Dashboard() {
     { category: "Mystery", genreId: 9648 },
     { category: "Horror", genreId: 27 },
   ];
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, []);
 
   const {
     data: banner,

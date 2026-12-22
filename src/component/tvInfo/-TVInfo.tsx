@@ -3,9 +3,10 @@ import MovieImage from "@/component/-MovieImage";
 import { Link } from "@tanstack/react-router";
 import {
   ChevronDown, Play, Check, ThumbsUp, ThumbsDown,
-  Star, User, ChevronLeft, ChevronRight,
+  Star, User, ChevronLeft, ChevronRight, ArrowUp,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { TVResult } from "@/types/tmdb-types";
 
 type TVInfoType = { id: string };
 
@@ -21,11 +22,24 @@ function getPageItems(current: number, total: number): (number | "...")[] {
 
 export function TVInfo({ id }: TVInfoType) {
   const tvId = Number(id);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, [tvId]);
+
   const [selectedSeason, setSelectedSeason] = useState(1);
   const [isSeasonDropdownOpen, setIsSeasonDropdownOpen] = useState(false);
   const [activePopover, setActivePopover] = useState<"list" | "like" | "dislike" | null>(null);
   const [castPage, setCastPage] = useState(0);
   const [epGroup, setEpGroup] = useState(0);
+  const [discoverPage, setDiscoverPage] = useState(2);
+  const [allDiscover, setAllDiscover] = useState<TVResult[]>([]);
+  const [showTopBtn, setShowTopBtn] = useState(false);
+  const discoverSectionRef = useRef<HTMLElement>(null);
+  const discoverPageRef = useRef(2);
+  const discoverTotalRef = useRef(500);
+  const discoverReadyRef = useRef(false);
+  const discoverLoadingRef = useRef(false);
   const CAST_PER_PAGE = 8;
   const EP_GROUP_SIZE = 10;
 
@@ -43,7 +57,48 @@ export function TVInfo({ id }: TVInfoType) {
     return () => { document.title = "NEFELIX"; };
   }, [show]);
   const { data: seasonData, isLoading: seasonLoading } = useTVSeason(tvId, selectedSeason);
-  const { data: similar } = useDiscoverTV(show?.genres?.map((g) => g.id) ?? undefined);
+
+  const tvGenres = show?.genres?.map((g) => g.id);
+  const { data: similar } = useDiscoverTV(tvGenres);
+  const { data: discoverData, isFetching: discoverFetching } = useDiscoverTV(tvGenres, discoverPage);
+
+  useEffect(() => {
+    setDiscoverPage(2);
+    setAllDiscover([]);
+    discoverPageRef.current = 2;
+    discoverReadyRef.current = false;
+    discoverLoadingRef.current = false;
+  }, [tvId]);
+
+  useEffect(() => {
+    if (!discoverData || !tvGenres) return;
+    discoverTotalRef.current = discoverData.total_pages;
+    discoverReadyRef.current = true;
+    discoverLoadingRef.current = false;
+    setAllDiscover((prev) => {
+      const existingIds = new Set(prev.map((s) => s.id));
+      return [...prev, ...discoverData.results.filter((s) => s.id !== tvId && !existingIds.has(s.id))];
+    });
+  }, [discoverData]);
+
+  useEffect(() => {
+    const onScroll = () => {
+      if (discoverReadyRef.current && !discoverLoadingRef.current && discoverPageRef.current < discoverTotalRef.current) {
+        const distFromBottom = document.documentElement.scrollHeight - (window.scrollY + window.innerHeight);
+        if (distFromBottom < 600) {
+          discoverLoadingRef.current = true;
+          discoverPageRef.current += 1;
+          setDiscoverPage(discoverPageRef.current);
+        }
+      }
+      const section = discoverSectionRef.current;
+      setShowTopBtn(!!section && section.getBoundingClientRect().top < window.innerHeight);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  const discoverSentinelRef = useCallback((node: HTMLDivElement | null) => { void node; }, []);
 
   useEffect(() => {
     if (show) {
@@ -104,8 +159,13 @@ export function TVInfo({ id }: TVInfoType) {
               {show.tagline && (
                 <p className="text-white/50 italic text-sm text-center md:text-left">{show.tagline}</p>
               )}
-              <div className="flex items-center gap-2 text-sm font-medium text-white/90 flex-wrap">
-                <span className="text-green-400 font-bold">{Math.round(show.vote_average * 10)}% Match</span>
+              <div className="flex items-center justify-center md:justify-start gap-2 text-sm font-medium text-white/90 flex-wrap">
+                {show.vote_average > 0 && (
+                  <span className="flex items-center gap-1 font-bold text-yellow-400">
+                    <Star className="size-4 fill-yellow-400" />
+                    {show.vote_average.toFixed(1)}
+                  </span>
+                )}
                 {!isNaN(date.getFullYear()) && <span>{date.getFullYear()}</span>}
                 {certification && (
                   <span className="border border-white/40 text-white/80 px-1.5 py-0.5 text-xs rounded-sm">{certification}</span>
@@ -114,8 +174,8 @@ export function TVInfo({ id }: TVInfoType) {
                 <span className="border border-white/40 text-white/60 px-1 text-[10px] rounded-sm tracking-wider font-bold">HD</span>
                 <span className="border border-white/40 text-white/60 px-1 text-[10px] rounded-sm tracking-wider font-bold">AD</span>
               </div>
-              <p className="text-base text-white/80 leading-relaxed line-clamp-3 max-w-xl">{show.overview}</p>
-              <div className="flex items-center gap-3 flex-wrap">
+              <p className="text-base text-white/80 leading-relaxed line-clamp-3 max-w-xl text-center md:text-left">{show.overview}</p>
+              <div className="flex items-center justify-center md:justify-start gap-3 flex-wrap">
                 <Link to="/watchTV/$tvId" params={{ tvId: show.id.toString() }} search={{ season: 1, episode: 1 }}
                   className="bg-white text-black hover:bg-white/80 px-7 py-2.5 rounded-md flex gap-2 items-center transition-colors font-bold text-base">
                   <Play className="size-5" fill="black" /> Play S1:E1
@@ -307,46 +367,107 @@ export function TVInfo({ id }: TVInfoType) {
         {similar && similar.results.filter(s => s.id !== tvId).length > 0 && (
           <section>
             <h3 className="font-bold text-2xl text-white mb-4">More Like This</h3>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
-              {similar.results
-                .filter(s => s.id !== tvId)
-                .slice(0, 12)
-                .map(show => (
-                  <Link key={show.id} to="/tvInfo/$tvId" params={{ tvId: show.id.toString() }}
-                    className="group flex flex-col gap-2">
-                    <div className="relative rounded-xl overflow-hidden bg-white/5 aspect-[2/3]">
-                      {show.poster_path ? (
-                        <img src={`https://image.tmdb.org/t/p/w342${show.poster_path}`} alt={show.name}
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center bg-white/5">
-                          <User className="size-8 text-gray-600" />
-                        </div>
+            <div className="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
+              {similar.results.filter(s => s.id !== tvId).slice(0, 12).map(s => (
+                <Link key={s.id} to="/tvInfo/$tvId" params={{ tvId: s.id.toString() }}
+                  className="group flex flex-col gap-2">
+                  <div className="relative rounded-xl overflow-hidden bg-white/5 aspect-[2/3]">
+                    {s.poster_path ? (
+                      <img src={`https://image.tmdb.org/t/p/w342${s.poster_path}`} alt={s.name}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center bg-white/5">
+                        <User className="size-8 text-gray-600" />
+                      </div>
+                    )}
+                    <div className="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition-colors" />
+                    <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                      <Play className="size-10 text-white drop-shadow-xl" fill="white" />
+                    </div>
+                  </div>
+                  <div>
+                    <p className="text-white text-sm font-medium leading-snug line-clamp-1 group-hover:text-green-400 transition-colors">{s.name}</p>
+                    <div className="flex items-center gap-1.5 text-xs text-gray-500 mt-0.5">
+                      {s.first_air_date && <span>{s.first_air_date.slice(0, 4)}</span>}
+                      {s.vote_average > 0 && (
+                        <>
+                          <span>•</span>
+                          <span className="flex items-center gap-0.5">
+                            <Star className="size-3 fill-yellow-400 text-yellow-400" />{s.vote_average.toFixed(1)}
+                          </span>
+                        </>
                       )}
-                      <div className="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition-colors" />
-                      <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                        <Play className="size-10 text-white drop-shadow-xl" fill="white" />
-                      </div>
                     </div>
-                    <div>
-                      <p className="text-white text-sm font-medium leading-snug line-clamp-1 group-hover:text-green-400 transition-colors">{show.name}</p>
-                      <div className="flex items-center gap-1.5 text-xs text-gray-500 mt-0.5">
-                        {show.first_air_date && <span>{show.first_air_date.slice(0, 4)}</span>}
-                        {show.vote_average > 0 && (
-                          <>
-                            <span>•</span>
-                            <span className="flex items-center gap-0.5">
-                              <Star className="size-3 fill-yellow-400 text-yellow-400" />{show.vote_average.toFixed(1)}
-                            </span>
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  </Link>
-                ))}
+                  </div>
+                </Link>
+              ))}
             </div>
           </section>
         )}
+
+        {/* Discover More — infinite scroll, same genres, starts at page 2 */}
+        {(allDiscover.length > 0 || discoverFetching) && (
+          <section ref={discoverSectionRef} className="pt-2">
+            <h3 className="font-bold text-2xl text-white mb-4">Discover More</h3>
+            <div className="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-x-3 gap-y-8 sm:gap-x-4 sm:gap-y-10">
+              {allDiscover.map((s) => (
+                <Link key={s.id} to="/tvInfo/$tvId" params={{ tvId: s.id.toString() }}
+                  className="group flex flex-col gap-2">
+                  <div className="relative rounded-xl overflow-hidden bg-white/5 aspect-[2/3]">
+                    {s.poster_path ? (
+                      <img src={`https://image.tmdb.org/t/p/w342${s.poster_path}`} alt={s.name}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center bg-white/5">
+                        <User className="size-8 text-gray-600" />
+                      </div>
+                    )}
+                    <div className="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition-colors" />
+                    <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                      <Play className="size-10 text-white drop-shadow-xl" fill="white" />
+                    </div>
+                  </div>
+                  <div>
+                    <p className="text-white text-sm font-medium leading-snug line-clamp-1 group-hover:text-green-400 transition-colors">{s.name}</p>
+                    <div className="flex items-center gap-1.5 text-xs text-gray-500 mt-0.5">
+                      {s.first_air_date && <span>{s.first_air_date.slice(0, 4)}</span>}
+                      {s.vote_average > 0 && (
+                        <>
+                          <span>•</span>
+                          <span className="flex items-center gap-0.5">
+                            <Star className="size-3 fill-yellow-400 text-yellow-400" />{s.vote_average.toFixed(1)}
+                          </span>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </Link>
+              ))}
+              {discoverFetching && [...Array(6)].map((_, i) => (
+                <div key={`sk-${i}`} className="flex flex-col gap-2">
+                  <div className="rounded-xl bg-white/5 animate-pulse aspect-[2/3]" />
+                  <div className="h-3 bg-white/5 animate-pulse rounded w-3/4" />
+                  <div className="h-3 bg-white/5 animate-pulse rounded w-1/2" />
+                </div>
+              ))}
+            </div>
+            <div ref={discoverSentinelRef} className="h-4 mt-4" />
+          </section>
+        )}
+
+        <button
+          onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+          aria-label="Back to top"
+          className={`fixed bottom-6 right-4 sm:bottom-8 sm:right-6 z-50 flex items-center justify-center gap-2 rounded-full font-bold transition-all duration-300
+            w-12 h-12 sm:w-auto sm:h-auto sm:px-5 sm:py-3
+            bg-red-500 hover:bg-red-400 text-white
+            shadow-[0_0_24px_rgba(239,68,68,0.5)] hover:shadow-[0_0_36px_rgba(239,68,68,0.75)]
+            hover:scale-105 active:scale-95
+            ${showTopBtn ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4 pointer-events-none"}`}
+        >
+          <ArrowUp className="size-5 sm:size-4" />
+          <span className="hidden sm:inline text-sm">Back to top</span>
+        </button>
 
       </div>
     </div>

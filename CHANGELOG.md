@@ -1,5 +1,37 @@
 # Changelog
 
+## [1.3.0] - 2026-12-22
+
+### Added
+- Progressive Web App (PWA) support — the app is now installable on Android, iOS, and desktop.
+- `vite-plugin-pwa` integrated into the Vite build pipeline with auto-updating service worker (`registerType: autoUpdate`).
+- Workbox service worker with runtime caching strategies: NetworkFirst for TMDB API calls (24h cache fallback), CacheFirst for TMDB images (30-day cache).
+- Full icon set generated from the app logo: `favicon.ico`, `pwa-64x64.png`, `pwa-192x192.png`, `pwa-512x512.png`, `maskable-icon-512x512.png`, `apple-touch-icon-180x180.png`.
+- `manifest.webmanifest` with app name, theme color `#030712`, standalone display mode, and all icon sizes.
+- `generate-pwa-assets` npm script for regenerating all PWA icon sizes from `public/logo.svg` via `@vite-pwa/assets-generator`.
+- `index.html` updated with `<meta name="theme-color">`, `<meta name="description">`, apple-touch-icon link, and `favicon.ico` link.
+
+### Changed
+- Updated app logo to the straw hat icon; re-ran `generate-pwa-assets` to propagate the new logo to all PWA icon sizes and the service worker precache manifest.
+
+## [1.2.0] - 2026-12-22
+
+### Added
+- "Discover More" infinite-scroll section below "More Like This" on `MovieInfo` and `TVInfo` detail pages, filtered by the same genres as the current title and lazy-loading additional pages as the user scrolls.
+- Floating "Back to Top" button on detail pages — fixed position, visible only when the Discover More section enters the viewport, with smooth scroll and a slide-in CSS transition.
+- Ratings (⭐ X.X) added to all card components (`MovieCards`, `TVCards`) displayed below the poster alongside the release year.
+
+### Changed
+- Unified all movie and TV card components across carousels, Explore, and Search pages into a consistent format: full-width `aspect-[2/3]` poster with rounded corners, hover scale + play button overlay, and title / year / star rating displayed below the image. Removed the old fixed `w-64` width and absolute-positioned title overlay.
+- Replaced `% Match` rating display with `⭐ X.X` star format in `MovieInfo` and `TVInfo` hero sections for consistency.
+- "Back to Top" button styled red (`bg-red-500`) with white text; circle on mobile, labeled pill on desktop.
+- "Discover More" section header changed to left-aligned, matching the "More Like This" heading style.
+- "More Like This" and "Discover More" grids now use 3 columns on mobile (up from 2), stepping to 4 → 5 → 6 on larger screens.
+- Hero content on `MovieInfo` and `TVInfo` detail pages is now fully centered on mobile (metadata badges, overview text, and action buttons), left-aligned on `md+`.
+- Added `window.scrollTo({ top: 0 })` on every page navigation: movie/TV detail pages, watch pages, Explore, Search, and dashboard routes.
+- Fixed TMDB continuous episode numbering bugs in `WatchTVDashboard` — all four episode-index comparisons now use `findIndex` against `episode_number` instead of raw arithmetic, correcting navigation, progress bar percentage, and range pill highlighting for shows like One Piece where episode numbers don't start at 1.
+- Fixed infinite scroll prematurely incrementing pages before genre-filtered data had loaded — replaced `IntersectionObserver` with a stable `window` scroll handler using mutable refs (`discoverPageRef`, `discoverReadyRef`, `discoverLoadingRef`) to avoid stale closures entirely.
+
 ## [1.1.0] - 2026-05-18
 
 ### Added

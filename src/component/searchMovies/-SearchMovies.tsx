@@ -15,15 +15,15 @@ export function SearchMovies() {
 
   const skeletonArray = new Array(10).fill(null);
 
-  // Ref for the input field
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // Automatically focus the input field when the component mounts
   useEffect(() => {
-    if (inputRef.current) {
-      inputRef.current.focus();
-    }
+    if (inputRef.current) inputRef.current.focus();
   }, []);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, [page]);
 
   // Debouncing the search input
   useEffect(() => {
